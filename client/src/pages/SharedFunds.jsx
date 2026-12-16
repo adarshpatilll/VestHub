@@ -11,6 +11,7 @@ import { useLocation } from "react-router-dom";
 import CircularLoader from "./../components/CircularLoader";
 import SmartViewWindow from "../components/SmartView";
 import { useIOSPWA } from "../hooks/useIOSPWA";
+import { attachPeriodNavHistory } from "../lib/periodReturns";
 
 const SharedFunds = () => {
    const location = useLocation();
@@ -49,7 +50,7 @@ const SharedFunds = () => {
                senderId || backupSenderId,
             );
 
-            setFunds(fetched);
+            setFunds(await attachPeriodNavHistory(fetched));
 
             // Build categories dynamically
             const categoryMap = {};

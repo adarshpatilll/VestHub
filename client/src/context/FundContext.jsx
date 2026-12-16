@@ -23,6 +23,7 @@ import {
    updateUserFundsWithLatestNav,
    updateSharedFundsWithLatestNav,
 } from "../lib/updateFundsWithNAV";
+import { attachPeriodNavHistory } from "../lib/periodReturns";
 
 // Create context for funds
 const FundsContext = createContext();
@@ -57,7 +58,7 @@ export const FundsProvider = ({ children }) => {
             saveToFirestore: true,
          });
 
-         setFunds(userFunds);
+         setFunds(await attachPeriodNavHistory(userFunds));
       } catch (err) {
          setError(err.message);
       } finally {
@@ -124,9 +125,10 @@ export const FundsProvider = ({ children }) => {
          const enrichedFund = (
             await updateUserFundsWithLatestNav([newFund])
          )[0];
+         const [fundWithHistory] = await attachPeriodNavHistory([enrichedFund]);
 
          // Add the new fund to state
-         setFunds((prev) => [...prev, enrichedFund]);
+         setFunds((prev) => [...prev, fundWithHistory]);
 
          // --- Update categories state ---
          if (normalizeCategory) {
@@ -251,11 +253,19 @@ export const FundsProvider = ({ children }) => {
    const refreshNav = useCallback(async () => {
       if (!funds.length) return;
 
-      const enriched = await updateUserFundsWithLatestNav(funds, {
-         saveToFirestore: true,
-      });
+      const fundsWithoutTransientHistory = funds.map((fund) =>
+         Object.fromEntries(
+            Object.entries(fund).filter(([key]) => key !== "periodNavHistory"),
+         ),
+      );
+      const enriched = await updateUserFundsWithLatestNav(
+         fundsWithoutTransientHistory,
+         {
+            saveToFirestore: true,
+         },
+      );
 
-      setFunds(enriched);
+      setFunds(await attachPeriodNavHistory(enriched));
    }, [funds]);
 
    // Fetch Self funds also on user login

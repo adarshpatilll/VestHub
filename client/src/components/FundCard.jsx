@@ -7,18 +7,26 @@ import { useFundsContext } from "../context/FundContext";
 import React, { useState } from "react";
 import DeleteModal from "./DeleteModal";
 import { AnimatePresence, motion } from "framer-motion";
+import { getPeriodPerformance } from "../lib/periodReturns";
+
+// Formatter for period amount with Indian numbering system and two decimal places
+const periodAmountFormatter = new Intl.NumberFormat("en-IN", {
+   minimumFractionDigits: 2,
+   maximumFractionDigits: 2,
+});
 
 const FundCard = ({
-   filteredFunds,
-   editMode,
-   onEdit,
-   editSwitch,
-   setActiveCategory,
+   filteredFunds, // Array of filtered fund objects to display
+   editMode, // Boolean indicating if edit mode is enabled
+   onEdit, // Function to handle edit action for a fund
+   editSwitch, // Boolean indicating if edit switch is enabled in account settings
+   setActiveCategory, // Function to set the active category (used after deletion)
 }) => {
-   const { remove } = useFundsContext();
-   const [showDeleteModal, setShowDeleteModal] = useState(false);
-   const [fundToDelete, setFundToDelete] = useState(null);
+   const { remove } = useFundsContext(); // Get the remove function from the context
+   const [showDeleteModal, setShowDeleteModal] = useState(false); // State to control the visibility of the delete modal
+   const [fundToDelete, setFundToDelete] = useState(null); // State to keep track of the fund selected for deletion
 
+   // Handle delete button click
    const handleDeleteFund = (fund) => {
       if (!editSwitch) {
          toast.warning(
@@ -30,12 +38,13 @@ const FundCard = ({
       setShowDeleteModal(true);
    };
 
+   // Confirm deletion of a fund
    const confirmDelete = async (fund) => {
       try {
          await remove(fund.id);
          setActiveCategory(null);
          toast.success(`Deleted ${formatSchemeName(fund.schemeName)}.`);
-      } catch (error) {
+      } catch {
          toast.error(`Failed to delete ${formatSchemeName(fund.schemeName)}.`);
       } finally {
          setShowDeleteModal(false);
@@ -59,10 +68,15 @@ const FundCard = ({
             <AnimatePresence>
                {filteredFunds.map((fund) => {
                   const isProfit = Number(fund.pnl) >= 0;
+                  const periodReturns = ["1D", "1W", "1M"].map((period) => ({
+                     period,
+                     performance: getPeriodPerformance(fund, period),
+                  }));
+
                   return (
                      <motion.div
                         key={fund.id}
-                        className={`relative rounded-2xl border border-neutral-700/60 bg-neutral-900/80 p-5 shadow-lg backdrop-blur-xl transition-all duration-300 hover:border-yellow-500/60 hover:shadow-xl ${editMode ? "mb-3" : ""}`}
+                        className={`relative flex flex-col justify-between rounded-2xl border border-neutral-700/60 bg-neutral-900/80 p-4 shadow-lg backdrop-blur-xl transition-all duration-300 hover:border-yellow-500/60 hover:shadow-xl ${editMode ? "mb-3" : ""}`}
                         variants={{
                            hidden: { opacity: 0 },
                            visible: { opacity: 1 },
@@ -70,7 +84,7 @@ const FundCard = ({
                         transition={{ duration: 0.3 }}
                      >
                         {/* Scheme Name */}
-                        <h3 className="mb-3 line-clamp-2 text-lg leading-snug font-semibold text-yellow-500">
+                        <h3 className="mb-2 line-clamp-2 text-lg leading-snug font-semibold text-yellow-500">
                            {formatSchemeName(fund.schemeName)}
                         </h3>
 
@@ -80,19 +94,19 @@ const FundCard = ({
                               Folio: fund.folioNumber,
                               Invested: `₹ ${formatNumber(fund.investedAmount)}`,
                               Units: formatNumber(fund.units),
-                              NAV: `₹ ${fund.nav}`,
+                              NAV: `₹ ${Number(fund.nav).toFixed(2)}`,
                               Current: `₹ ${formatNumber(fund.currentAmount)}`,
                               PnL: {
                                  value: `₹ ${formatNumber(fund.pnl)}`,
                                  className: isProfit
-                                    ? "text-green-400"
-                                    : "text-red-400",
+                                    ? "text-emerald-400"
+                                    : "text-rose-400",
                               },
                               Returns: {
                                  value: `${formatNumber(fund.returns)}%`,
                                  className: isProfit
-                                    ? "text-green-400"
-                                    : "text-red-400",
+                                    ? "text-emerald-400"
+                                    : "text-rose-400",
                               },
                               Date: fund.navDate,
                            }).map(([label, data]) => (
@@ -111,9 +125,82 @@ const FundCard = ({
                            ))}
                         </div>
 
+                        {/* Compact period return strip */}
+                        <div className="mt-3 border-t border-neutral-800 pt-3">
+                           {/* Period Returns Header */}
+                           <div className="mb-1.5 flex items-center justify-between">
+                              <p className="text-[10px] font-semibold tracking-widest text-neutral-400 uppercase">
+                                 Period returns
+                              </p>
+                              <span className="text-[10px] text-neutral-400">
+                                 NAV change
+                              </span>
+                           </div>
+                           {/* Period Returns Grid */}
+                           <div className="grid grid-cols-3 gap-2">
+                              {periodReturns.map(({ period, performance }) => {
+                                 const positive =
+                                    performance && performance.percent >= 0;
+                                 const colorClass = !performance
+                                    ? "text-neutral-500"
+                                    : positive
+                                      ? "text-emerald-400"
+                                      : "text-rose-400";
+
+                                 return (
+                                    <div
+                                       key={period}
+                                       title={
+                                          performance
+                                             ? `Compared with NAV on ${performance.referenceDate}. Amount uses current units.`
+                                             : "Historical NAV is unavailable for this period."
+                                       }
+                                       className="min-w-0 rounded-xl border border-neutral-800/90 bg-neutral-950/60 px-2.5 py-2"
+                                    >
+                                       <p className="text-[10px] font-medium text-neutral-400">
+                                          {period}
+                                       </p>
+                                       {performance ? (  
+                                          <>
+                                             <p
+                                                className={`mt-0.5 truncate text-sm leading-tight font-semibold ${colorClass}`}
+                                             >
+                                                {performance.percent > 0
+                                                   ? "+"
+                                                   : ""}
+                                                {performance.percent.toFixed(2)}
+                                                %
+                                             </p>
+                                             {performance.amount !== null && (
+                                                <p
+                                                   className={`mt-0.5 truncate text-[10px] leading-tight ${colorClass}`}
+                                                >
+                                                   {performance.amount >= 0
+                                                      ? "+"
+                                                      : "-"}
+                                                   ₹
+                                                   {periodAmountFormatter.format(
+                                                      Math.abs(
+                                                         performance.amount,
+                                                      ),
+                                                   )}
+                                                </p>
+                                             )}
+                                          </>
+                                       ) : (
+                                          <p className="mt-0.5 text-sm leading-tight text-neutral-400">
+                                             —
+                                          </p>
+                                       )}
+                                    </div>
+                                 );
+                              })}
+                           </div>
+                        </div>
+
                         {/* Floating Edit/Delete Buttons */}
                         {editMode && (
-                           <div className="absolute -bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2">
+                           <div className="absolute -bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2">
                               <button
                                  onClick={() => {
                                     if (!editSwitch) {
