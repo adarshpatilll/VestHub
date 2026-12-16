@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, CirclePlus, WalletCards, TrendingUp, Layers3, ChevronRight } from "lucide-react";
+import { CirclePlus, WalletCards, TrendingUp, Layers3, ChevronRight } from "lucide-react";
 import { useFundsContext } from "../context/FundContext";
 import { useAuthContext } from "../context/AuthContext";
 
-import { formatSchemeName } from "../lib/formatSchemeName";
+import FundCard from "../components/FundCard";
+import { getAllocation } from "../lib/allocation";
 import Skeleton from "../components/Skeleton";
 
 const money = (value) => "₹ " + new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0);
@@ -21,12 +22,7 @@ const Home = () => {
    }, { invested: 0, current: 0 });
    const pnl = totals.current - totals.invested;
    const returns = totals.invested > 0 ? pnl / totals.invested * 100 : 0;
-   const categories = Object.entries(funds.reduce((acc, fund) => {
-      if (specialUser && fund.category === "el & insurance (2022)") return acc;
-      const name = fund.category || "Other";
-      acc[name] = (acc[name] || 0) + (Number(fund.currentAmount) || 0);
-      return acc;
-   }, {})).sort((a, b) => b[1] - a[1]).slice(0, 4);
+   const categories = getAllocation(funds);
    const topFunds = [...funds].sort((a, b) => (Number(b.currentAmount) || 0) - (Number(a.currentAmount) || 0)).slice(0, 3);
    const stats = [
       { label: "Invested", value: money(totals.invested), icon: WalletCards },
@@ -62,13 +58,12 @@ const Home = () => {
 
             <section className="vh-panel p-6">
                <h2 className="text-lg font-semibold">Allocation</h2>
-               <p className="mt-1 text-xs text-muted">By current value</p>
+               <p className="mt-1 text-xs text-muted">All categories · by current value</p>
                <div className="mt-6 space-y-4">
-                  {categories.length ? categories.map(([name, value], index) => {
-                     const share = totals.current > 0 ? value / totals.current * 100 : 0;
+                  {categories.length ? categories.map(({ name, value, share }, index) => {
                      return <div key={name}>
-                        <div className="mb-2 flex justify-between gap-2 text-xs"><span className="truncate capitalize text-muted">{name}</span><span>{share.toFixed(0)}%</span></div>
-                        <div className="h-2 overflow-hidden rounded-full bg-surface-raised"><div className="h-full rounded-full" style={{ width: Math.min(100, share) + "%", backgroundColor: colors[index] }} /></div>
+                        <div className="mb-2 flex justify-between gap-2 text-xs"><span className="min-w-0 break-words capitalize text-light">{name}</span><span className="shrink-0 tabular-nums">{share.toFixed(1)}%</span></div>
+                        <p className="mb-2 text-xs tabular-nums text-muted">{money(value)}</p><div className="h-2 overflow-hidden rounded-full bg-surface-raised"><div className="h-full rounded-full" style={{ width: Math.min(100, share) + "%", backgroundColor: colors[index % colors.length] }} /></div>
                      </div>;
                   }) : <p className="text-sm text-muted">Add a fund to see your allocation.</p>}
                </div>
@@ -84,17 +79,10 @@ const Home = () => {
 
          <section>
             <div className="mb-4 flex items-end justify-between">
-               <div><h2 className="vh-heading text-xl">Your funds</h2><p className="mt-1 text-xs text-muted">Recent performance across your holdings</p></div>
+               <div><h2 className="vh-heading text-xl">Your funds</h2><p className="mt-1 text-xs text-muted">Your largest holdings by current value</p></div>
                <Link to="/funds/view-funds" className="flex items-center gap-1 text-xs font-medium text-brand hover:text-amber-200">View all <ChevronRight size={15} /></Link>
             </div>
-            {topFunds.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{topFunds.map((fund) => {
-               const gain = Number(fund.pnl) || 0;
-               return <Link to="/funds/view-funds" key={fund.id} className="vh-panel group p-5 transition-colors hover:border-brand/50">
-                  <div className="flex items-start justify-between gap-3"><h3 className="line-clamp-2 min-h-10 text-sm font-semibold">{formatSchemeName(fund.schemeName)}</h3><ArrowUpRight size={17} className="shrink-0 text-muted group-hover:text-brand" /></div>
-                  <p className="vh-label mt-4">Current value</p><p className="mt-1 text-xl font-bold">{money(fund.currentAmount)}</p>
-                  <div className="mt-4 flex justify-between border-t border-line pt-3 text-xs"><span className="text-muted">Invested {money(fund.investedAmount)}</span><span className={gain >= 0 ? "vh-profit" : "vh-loss"}>{gain >= 0 ? "+" : "−"}{money(Math.abs(gain))}</span></div>
-               </Link>;
-            })}</div> : <div className="vh-panel flex flex-col items-center gap-3 px-5 py-10 text-center"><p className="text-sm text-muted">Your portfolio is ready for its first fund.</p><Link to="/funds/add-fund" className="vh-button px-4 py-2.5 text-sm">Add your first fund</Link></div>}
+            {loading ? <Skeleton className="h-64 w-full rounded-2xl" /> : topFunds.length ? <FundCard filteredFunds={topFunds} /> : <div className="vh-panel flex flex-col items-center gap-3 px-5 py-10 text-center"><p className="text-sm text-muted">Your portfolio is ready for its first fund.</p><Link to="/funds/add-fund" className="vh-button text-sm">Add your first fund</Link></div>}
          </section>
       </div>
    );

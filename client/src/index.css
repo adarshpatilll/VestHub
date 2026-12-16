@@ -31,6 +31,7 @@ button { cursor: pointer; }
 input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; }
 
+@layer components {
 .vh-panel { background: #141d27; border: 1px solid #293744; border-radius: 20px; }
 .vh-panel-soft { background: #1b2733; border: 1px solid #314253; border-radius: 14px; }
 .vh-heading { color: #f4f6f8; font-size: clamp(1.75rem, 3vw, 2.35rem); line-height: 1.2; font-weight: 700; letter-spacing: -.025em; }
@@ -46,4 +47,10 @@ input[type=number] { -moz-appearance: textfield; }
 .vh-label { color: #9caab7; font-size: .7rem; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; }
 .vh-profit { color: #63d7a0; }
 .vh-loss { color: #f28e96; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+.vh-fund-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.25rem; align-items: stretch; }
+.vh-fund-card { display: flex; flex-direction: column; min-width: 0; padding: 1.25rem; }
+.vh-period-row { display: grid; grid-template-columns: 4rem minmax(0, .7fr) minmax(0, 1.3fr); align-items: baseline; gap: .5rem; padding: .65rem 0; }
+:where(a, button, input, select, summary):focus-visible { outline: 2px solid #f2bf62; outline-offset: 3px; }

@@ -29,7 +29,7 @@ const FundCollection = ({ editMode = false }) => {
                <h1 className="vh-heading">{editMode ? "Manage funds" : "My funds"}</h1>
                <p className="vh-subtitle mt-2">{editMode ? "Update your holdings and keep everything accurate." : "Every holding, one clear view."}</p>
             </div>
-            <Link to="/funds/add-fund" className="vh-button inline-flex items-center gap-2"><Plus size={17} /> Add fund</Link>
+            <div className="flex flex-wrap gap-2"><Link to={editMode ? "/funds/view-funds" : "/funds/edit-funds"} className="vh-chip">{editMode ? "View funds" : "Manage funds"}</Link><Link to="/funds/shared-funds" className="vh-chip">Shared funds</Link><Link to="/funds/add-fund" className="vh-button inline-flex items-center gap-2"><Plus size={17} /> Add fund</Link></div>
          </header>
 
          <div className="vh-panel space-y-4 p-4 sm:p-5">
