@@ -1,108 +1,59 @@
-import { Link, NavLink } from "react-router-dom";
-import { RiLogoutCircleRLine } from "react-icons/ri";
+import { NavLink, Link } from "react-router-dom";
+import { LayoutDashboard, WalletCards, CirclePlus, UsersRound, Settings, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthContext } from "../context/AuthContext";
-import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
 
 const links = [
-   { to: "/", label: "Home" },
-   { to: "/funds", label: "Manage Funds" },
-   { to: "/account", label: "Account" },
+   { to: "/", label: "Overview", icon: LayoutDashboard, exact: true },
+   { to: "/funds/view-funds", label: "My funds", icon: WalletCards },
+   { to: "/funds/add-fund", label: "Add fund", icon: CirclePlus },
+   { to: "/funds/shared-funds", label: "Shared funds", icon: UsersRound },
+   { to: "/account", label: "Account", icon: Settings },
 ];
 
 const Navbar = () => {
-   const { logoutUser, getUserDetails } = useAuthContext();
-
-   const [userDetails, setUserDetails] = useState(null);
-
-   useEffect(() => {
-      const fetchUserDetails = async () => {
-         const details = await getUserDetails();
-         setUserDetails(details);
-      };
-
-      fetchUserDetails();
-   }, [getUserDetails]);
-
-   const handleLogout = async () => {
+   const { user, logoutUser } = useAuthContext();
+   const logout = async () => {
       try {
          await logoutUser();
-         toast.success(`Goodbye, ${userDetails?.name || "Investor"}!`, {
-            duration: 3000,
-         });
-      } catch (error) {
-         toast.error("Failed to log out. Try again.");
+         toast.success("Signed out successfully");
+      } catch {
+         toast.error("Could not sign out. Please try again.");
       }
    };
 
    return (
-      <motion.nav
-         initial={{ y: -60, opacity: 0 }}
-         animate={{ y: 0, opacity: 1 }}
-         transition={{ duration: 0.5, ease: "easeOut" }}
-         className="bg-dark text-light fixed top-0 left-0 right-0 z-40 flex h-14 w-full items-center justify-between border-b border-b-neutral-600 px-5 py-1"
-      >
-         {/* Logo */}
-         <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.4, delay: 0.2 }}
-         >
-            <Link
-               to={"/"}
-               className="flex items-center justify-center text-xl font-bold tracking-wider"
-            >
-               Vest <span className="text-yellow-300">Hub</span>
-            </Link>
-         </motion.div>
-
-         {/* Links */}
-         <motion.div
-            className="hidden w-auto items-center justify-between gap-2 text-sm md:flex"
-            initial="hidden"
-            animate="visible"
-            variants={{
-               hidden: {},
-               visible: {
-                  transition: { staggerChildren: 0.15, delayChildren: 0.3 },
-               },
-            }}
-         >
-            {links.map(({ to, label }) => (
-               <motion.div
-                  key={to}
-                  variants={{
-                     hidden: { opacity: 0, y: -10 },
-                     visible: { opacity: 1, y: 0 },
-                  }}
-                  transition={{ duration: 0.3, ease: "easeOut" }}
-               >
-                  <NavLink
-                     to={to}
-                     className={({ isActive }) =>
-                        `hover:bg-light/15 rounded-md px-4 py-1 transition-colors duration-200 ${
-                           isActive ? "bg-light/15" : ""
-                        }`
-                     }
-                  >
+      <>
+         <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-[#0e151d] px-4 py-6 md:flex">
+            <Link to="/" className="px-3 text-2xl font-bold tracking-tight text-brand">VestHub</Link>
+            <p className="px-3 pt-1 text-[10px] font-medium tracking-[.2em] text-muted">INVESTMENT SPACE</p>
+            <nav className="mt-10 flex flex-col gap-1" aria-label="Main navigation">
+               {links.map(({ to, label, icon: Icon, exact }) => (
+                  <NavLink key={to} to={to} end={exact}
+                     className={({ isActive }) => "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors " + (isActive ? "bg-[#352c1b] text-brand" : "text-muted hover:bg-surface-raised hover:text-light")}>
+                     <Icon size={18} strokeWidth={1.8} />
                      {label}
                   </NavLink>
-               </motion.div>
-            ))}
-         </motion.div>
-
-         {/* Logout Button */}
-         <motion.button
-            onClick={handleLogout}
-            whileTap={{ scale: 0.9 }}
-            whileHover={{ scale: 1.06 }}
-            transition={{ type: "spring", stiffness: 300 }}
-            className="text-dark rounded-full bg-yellow-500 px-2 py-2 transition-colors duration-200 hover:bg-yellow-600"
-         >
-            <RiLogoutCircleRLine size={20} />
-         </motion.button>
-      </motion.nav>
+               ))}
+            </nav>
+            <div className="mt-auto border-t border-line pt-4">
+               <p className="truncate px-3 text-xs text-muted">{user?.email || "Investor"}</p>
+               <button onClick={logout} className="mt-3 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted hover:bg-surface-raised hover:text-light">
+                  <LogOut size={18} /> Sign out
+               </button>
+            </div>
+         </aside>
+         <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-dark/95 px-5 backdrop-blur-xl md:left-60 md:px-8">
+            <Link to="/" className="text-xl font-bold text-brand md:hidden">VestHub</Link>
+            <span className="hidden text-xs text-muted md:block">Your investment space</span>
+            <div className="flex items-center gap-3">
+               <span className="hidden max-w-48 truncate text-xs text-muted sm:block">{user?.email}</span>
+               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#352c1b] text-xs font-bold text-brand" aria-label="Account avatar">
+                  {(user?.displayName || user?.email || "V").slice(0, 2).toUpperCase()}
+               </span>
+            </div>
+         </header>
+      </>
    );
 };
 

@@ -16,7 +16,7 @@ const DeleteModal = ({ fund, onConfirm, onCancel }) => {
             </h2>
             <p className="mb-4 text-sm text-neutral-300">
                Are you sure you want to delete{" "}
-               <span className="font-medium text-yellow-400">
+               <span className="font-medium text-brand">
                   {fund.schemeName}
                </span>
                ? <br />
@@ -26,7 +26,7 @@ const DeleteModal = ({ fund, onConfirm, onCancel }) => {
             <div className="flex justify-end gap-3">
                <button
                   onClick={onCancel}
-                  className="rounded-md bg-neutral-700 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-600"
+                  className="rounded-md bg-[#314253] px-4 py-2 text-sm font-medium text-white hover:bg-neutral-600"
                >
                   Cancel
                </button>

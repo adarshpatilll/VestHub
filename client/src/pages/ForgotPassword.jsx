@@ -33,8 +33,8 @@ const ForgotPassword = () => {
 	};
 
 	return (
-		<div className="min-h-screen flex items-center justify-center bg-neutral-950 p-4">
-			<div className="w-full max-w-md bg-dark rounded-2xl shadow-2xl border border-neutral-700 p-6 sm:p-8">
+		<div className="min-h-screen flex items-center justify-center bg-dark p-4">
+			<div className="w-full max-w-md bg-surface rounded-2xl shadow-2xl border border-line p-6 sm:p-8">
 				<h2 className="text-2xl font-bold text-light mb-4 text-center">
 					Reset Password
 				</h2>
@@ -58,7 +58,7 @@ const ForgotPassword = () => {
 								placeholder="Enter your email"
 								value={email}
 								onChange={(e) => setEmail(e.target.value)}
-								className="w-full h-11 bg-neutral-800 text-light placeholder-light/35 border border-neutral-700 rounded-lg pl-10 pr-3 focus:outline-none focus:ring focus:ring-yellow-300"
+								className="w-full h-11 bg-surface-raised text-light placeholder-light/35 border border-line rounded-lg pl-10 pr-3 focus:outline-none focus:ring focus:ring-brand/30"
 								required
 							/>
 						</div>
@@ -67,17 +67,17 @@ const ForgotPassword = () => {
 					<button
 						type="submit"
 						disabled={isLoading}
-						className="w-full h-11 bg-yellow-600 hover:bg-yellow-500 transition font-medium text-base rounded-lg text-light shadow-md disabled:opacity-50"
+						className="w-full h-11 bg-brand hover:bg-amber-300 transition font-medium text-base rounded-lg text-light shadow-md disabled:opacity-50"
 					>
 						{isLoading ? "Sending..." : "Send Reset Link"}
 					</button>
 				</form>
 
-				<div className="text-center mt-6 text-sm text-neutral-400">
+				<div className="text-center mt-6 text-sm text-muted">
 					Back to{" "}
 					<Link
 						to="/login"
-						className="text-yellow-400 hover:text-yellow-300 font-medium"
+						className="text-brand hover:text-yellow-300 font-medium"
 					>
 						Login
 					</Link>

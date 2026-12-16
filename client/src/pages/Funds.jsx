@@ -1,79 +1,30 @@
 import { useEffect, useState } from "react";
-import { Eye, Pencil, PlusCircle, Share2 } from "lucide-react";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import { WalletCards, Pencil, CirclePlus, UsersRound, ArrowUpRight } from "lucide-react";
 import { getSendersWhoSharedWithMe } from "../firebase/data";
-import { Outlet, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
-import ButtonCard from "./../components/ButtonCard";
 import { useFundsContext } from "../context/FundContext";
 
 const Funds = () => {
    const location = useLocation();
-   const isBasePath = location.pathname === "/funds";
+   const isBase = location.pathname === "/funds";
    const [senders, setSenders] = useState([]);
-
    const { setIsFetchCategories } = useFundsContext();
-
+   useEffect(() => { setIsFetchCategories(true); }, [setIsFetchCategories]);
    useEffect(() => {
-      setIsFetchCategories(true);
+      getSendersWhoSharedWithMe().then(setSenders).catch(() => setSenders([]));
    }, []);
-
-   useEffect(() => {
-      const fetchSenders = async () => {
-         const result = await getSendersWhoSharedWithMe();
-         setSenders(result);
-      };
-      fetchSenders();
-   }, []);
-
-   const buttons = [
-      { icon: Eye, label: "View Funds", to: "view-funds" },
-      { icon: Pencil, label: "Edit Funds", to: "edit-funds" },
-      { icon: PlusCircle, label: "Add Fund", to: "add-fund" },
+   const actions = [
+      { icon: WalletCards, title: "View funds", detail: "Explore all your holdings and returns", to: "view-funds" },
+      { icon: CirclePlus, title: "Add fund", detail: "Track a new investment", to: "add-fund" },
+      { icon: Pencil, title: "Edit funds", detail: "Update or remove saved holdings", to: "edit-funds" },
    ];
-
-   if (senders.length > 0) {
-      buttons.push({ icon: Share2, label: "Shared Funds", to: "shared-funds" });
-   }
-
-   return (
-      <section className="mx-auto max-w-5xl">
-         {isBasePath ? (
-            <motion.div
-               initial="hidden"
-               animate="visible"
-               variants={{
-                  hidden: { opacity: 0 },
-                  visible: {
-                     opacity: 1,
-                     transition: { staggerChildren: 0.2 },
-                  },
-               }}
-               className="grid gap-4 p-4 md:grid-cols-3"
-            >
-               {buttons.map((btn, i) => (
-                  <motion.div
-                     key={i}
-                     variants={{
-                        hidden: { opacity: 0, y: 20 },
-                        visible: { opacity: 1, y: 0 },
-                     }}
-                     whileHover={{ scale: 1.05 }}
-                     whileTap={{ scale: 0.97 }}
-                     transition={{ duration: 0.4 }}
-                  >
-                     <ButtonCard
-                        icon={btn.icon}
-                        label={btn.label}
-                        to={btn.to}
-                     />
-                  </motion.div>
-               ))}
-            </motion.div>
-         ) : (
-            <Outlet />
-         )}
-      </section>
-   );
+   if (senders.length) actions.push({ icon: UsersRound, title: "Shared funds", detail: "See portfolios shared with you", to: "shared-funds" });
+   return isBase ? <section className="space-y-6">
+      <div><p className="vh-label mb-2">Portfolio</p><h1 className="vh-heading text-3xl">Manage funds</h1><p className="vh-subtitle mt-1 text-sm">Everything you need to keep your investments organised.</p></div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{actions.map(({ icon: Icon, title, detail, to }) => <Link key={to} to={to} className="vh-panel group flex min-h-44 flex-col justify-between p-5 transition-all hover:-translate-y-1 hover:border-brand/50">
+         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#352c1b] text-brand"><Icon size={20} /></span>
+         <div className="flex items-end justify-between gap-3"><div><h2 className="text-base font-semibold">{title}</h2><p className="mt-1 text-xs text-muted">{detail}</p></div><ArrowUpRight size={18} className="shrink-0 text-muted group-hover:text-brand" /></div>
+      </Link>)}</div>
+   </section> : <Outlet />;
 };
-
 export default Funds;

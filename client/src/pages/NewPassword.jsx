@@ -47,8 +47,8 @@ const NewPassword = () => {
    };
 
    return (
-      <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-4">
-         <div className="bg-dark max-xs:p-4 w-full max-w-md rounded-2xl border border-neutral-700 p-6 shadow-xl">
+      <div className="flex min-h-screen items-center justify-center bg-dark p-4">
+         <div className="bg-surface max-xs:p-4 w-full max-w-md rounded-2xl border border-line p-6 shadow-xl">
             <h2 className="text-light max-xs:text-lg mb-4 text-xl font-bold">
                Set New Password
             </h2>
@@ -64,7 +64,7 @@ const NewPassword = () => {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
-                  className="text-light max-xs:p-2 w-full rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                  className="text-light max-xs:p-2 w-full rounded-lg border border-line bg-surface-raised p-3"
                />
                <input
                   type="password"
@@ -72,12 +72,12 @@ const NewPassword = () => {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
-                  className="text-light max-xs:p-2 w-full rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                  className="text-light max-xs:p-2 w-full rounded-lg border border-line bg-surface-raised p-3"
                />
                <button
                   type="submit"
                   disabled={loading}
-                  className="text-light max-xs:p-2 w-full rounded-lg bg-yellow-600 p-3 transition hover:bg-yellow-500"
+                  className="text-light max-xs:p-2 w-full rounded-lg bg-brand p-3 transition hover:bg-amber-300"
                >
                   {loading ? "Updating..." : "Update Password"}
                </button>

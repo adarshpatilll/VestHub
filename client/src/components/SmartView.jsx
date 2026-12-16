@@ -99,7 +99,7 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.5 }}
-            className="mx-4 w-full max-w-sm rounded-2xl bg-neutral-900 p-5 shadow-xl md:max-w-xl"
+            className="mx-4 w-full max-w-sm rounded-2xl bg-surface p-5 shadow-xl md:max-w-xl"
          >
             {/* Header */}
             <div className="mb-4 flex items-center justify-between">
@@ -108,7 +108,7 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
                </h2>
                <button
                   onClick={onClose}
-                  className="hover:text-light rounded-full p-1 text-neutral-400 transition-colors"
+                  className="hover:text-light rounded-full p-1 text-muted transition-colors"
                >
                   <X size={18} />
                </button>
@@ -120,11 +120,11 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
                   <motion.div
                      key={i}
                      whileHover={{ scale: 1.03 }}
-                     className={`relative flex flex-col truncate overflow-hidden rounded-lg border bg-neutral-800/50 p-3 text-sm ${item.accent}`}
+                     className={`relative flex flex-col truncate overflow-hidden rounded-lg border bg-surface-raised/50 p-3 text-sm ${item.accent}`}
                   >
                      {/* Pulsing Background */}
                      <motion.div
-                        className={`absolute inset-0 rounded-lg ${item.pulseColor || "bg-neutral-700/10"}`}
+                        className={`absolute inset-0 rounded-lg ${item.pulseColor || "bg-[#314253]/10"}`}
                         initial={{ opacity: 0.2 }}
                         animate={{ opacity: [0.2, 0.5, 0.2] }}
                         transition={{
@@ -136,7 +136,7 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
 
                      {/* Content stays on top */}
                      <div className="relative z-10 flex flex-col">
-                        <div className="flex items-center gap-2 text-neutral-400">
+                        <div className="flex items-center gap-2 text-muted">
                            <item.icon size={14} />
                            <span>{item.label}</span>
                         </div>

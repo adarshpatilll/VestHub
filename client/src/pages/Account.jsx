@@ -147,7 +147,7 @@ const Account = () => {
             <p className="mb-4">You are not logged in.</p>
             <Link
                to="/login"
-               className="text-light rounded-lg bg-yellow-600 px-4 py-2 transition hover:bg-yellow-500"
+               className="text-light rounded-lg bg-brand px-4 py-2 transition hover:bg-yellow-500"
             >
                Go to Login
             </Link>
@@ -194,7 +194,7 @@ const Account = () => {
                }
             },
          });
-      } catch (error) {
+      } catch {
          toast.error("Failed to share funds.");
       } finally {
          setShareModalOpen(false);
@@ -206,7 +206,7 @@ const Account = () => {
       try {
          setCanShare(newValue);
          await updateUserSharePermission(newValue); // Firestore call
-      } catch (err) {
+      } catch {
          setCanShare((prev) => !prev); // Revert on error
          toast.error("Failed to update share permission.");
       }
@@ -214,19 +214,19 @@ const Account = () => {
 
    return (
       <>
-         <div className="bg-dark flex min-h-[calc(100vh-152px)] justify-center py-4 md:min-h-[calc(100vh-88px)]">
+         <div className="mx-auto max-w-5xl"><header className="mb-6"><p className="vh-label mb-2">PREFERENCES</p><h1 className="vh-heading">Your account</h1><p className="vh-subtitle mt-2 text-sm">Profile, permissions and sharing in one place.</p></header>
             <motion.div
                initial={{ opacity: 0, y: 40 }}
                animate={{ opacity: 1, y: 0 }}
                transition={{ duration: 0.6, ease: "easeOut" }}
-               className="bg-dark relative flex w-full flex-col justify-between rounded-2xl border border-neutral-700 px-6 py-8 shadow-xl md:max-w-4xl md:px-8"
+               className="vh-panel relative flex w-full flex-col px-5 py-7 sm:px-8"
             >
                {/* Profile Section */}
                <motion.div
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.6, delay: 0.2 }}
-                  className="flex flex-col items-center gap-3 md:flex-row md:justify-between md:gap-5"
+                  className="flex flex-col items-center gap-3 sm:flex-row sm:gap-5"
                >
                   {/* Profile Image */}
                   {photoURL ? (
@@ -238,7 +238,7 @@ const Account = () => {
                         animate={{ scale: 1, opacity: 1 }}
                         transition={{ duration: 0.5, delay: 0.3 }}
                         whileHover={{ scale: 1.05 }}
-                        className="h-16 w-16 rounded-full border-2 border-yellow-500 object-cover shadow-md md:h-20 md:w-20"
+                        className="h-16 w-16 rounded-full border-2 border-brand object-cover shadow-md md:h-20 md:w-20"
                      />
                   ) : (
                      <motion.div
@@ -246,14 +246,14 @@ const Account = () => {
                         // animate={{ scale: 1, opacity: 1 }}
                         // transition={{ duration: 0.5, delay: 0.3 }}
                         // whileHover={{ scale: 1.05 }}
-                        className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-yellow-500 bg-neutral-800 shadow-md md:h-18 md:w-20"
+                        className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-brand bg-surface-raised shadow-md md:h-18 md:w-20"
                      >
                         {name !== "Anonymous" ? (
-                           <span className="text-2xl font-bold text-yellow-500 md:text-3xl">
+                           <span className="text-2xl font-bold text-brand md:text-3xl">
                               {initials}
                            </span>
                         ) : (
-                           <User className="h-10 w-10 text-yellow-500 md:h-12 md:w-12" />
+                           <User className="h-10 w-10 text-brand md:h-12 md:w-12" />
                         )}
                      </motion.div>
                   )}
@@ -263,7 +263,7 @@ const Account = () => {
                      <h2 className="text-light truncate text-base font-bold md:text-xl">
                         {name}
                      </h2>
-                     <p className="max-w-full truncate text-sm text-neutral-400 md:text-base">
+                     <p className="max-w-full truncate text-sm text-muted md:text-base">
                         {email}
                      </p>
                   </div>
@@ -276,10 +276,10 @@ const Account = () => {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: 0.3 }}
-                  className="space-y-4"
+                  className="vh-panel-soft space-y-4 p-5"
                >
                   <div className="flex items-center justify-between gap-2">
-                     <p className="text-sm text-neutral-400">
+                     <p className="text-sm text-muted">
                         Turn on edit mode to modify or delete funds
                      </p>
                      <Switch
@@ -289,7 +289,7 @@ const Account = () => {
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                     <p className="text-sm text-neutral-400">
+                     <p className="text-sm text-muted">
                         Permit other users to share funds with you
                      </p>
                      <Switch
@@ -313,9 +313,9 @@ const Account = () => {
                   </h3>
 
                   {loadingRecipients ? (
-                     <Loader2 className="h-6 w-6 animate-spin text-yellow-500" />
+                     <Loader2 className="h-6 w-6 animate-spin text-brand" />
                   ) : sharedRecipients.length === 0 ? (
-                     <p className="text-sm text-neutral-400">
+                     <p className="text-sm text-muted">
                         No shared recipients yet.
                      </p>
                   ) : (
@@ -331,7 +331,7 @@ const Account = () => {
                                  animate={{ opacity: 1, y: 0 }}
                                  exit={{ opacity: 0, y: -10 }}
                                  transition={{ duration: 0.3 }}
-                                 className="flex flex-col items-center justify-between gap-1 rounded-lg border border-neutral-700 px-3 py-2 sm:flex-row"
+                                 className="flex flex-col items-center justify-between gap-1 rounded-lg border border-line px-3 py-2 sm:flex-row"
                               >
                                  <span className="text-light truncate text-sm max-sm:max-w-40 sm:text-base">
                                     {recipient.name || recipient.email}
@@ -374,7 +374,7 @@ const Account = () => {
                               onClick={() =>
                                  setShowAllRecipients((prev) => !prev)
                               }
-                              className="mt-2 self-start text-sm text-yellow-400 hover:text-yellow-300"
+                              className="mt-2 self-start text-sm text-brand hover:text-yellow-300"
                            >
                               {showAllRecipients ? "Show Less" : "Show More..."}
                            </motion.button>
@@ -419,8 +419,8 @@ const Account = () => {
                   <motion.button
                      onClick={() => setShareModalOpen(true)}
                      disabled={!selectedUser}
-                     className={`text-dark flex items-center justify-center gap-2 rounded-lg bg-yellow-600 px-4 py-2 transition ${
-                        selectedUser ? "hover:bg-yellow-700" : ""
+                     className={`text-dark flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 transition ${
+                        selectedUser ? "hover:bg-[#ffd384]" : ""
                      } disabled:cursor-not-allowed disabled:opacity-50`}
                   >
                      <Share2 className="h-5 w-5" /> Share Funds
@@ -431,14 +431,14 @@ const Account = () => {
 
                {/* Back / Home */}
                <motion.div
-                  className="text-center text-sm text-neutral-400"
+                  className="text-center text-sm text-muted"
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: 0.6 }}
                >
                   <Link
                      to="/"
-                     className="font-medium text-yellow-400 hover:text-yellow-300"
+                     className="font-medium text-brand hover:text-yellow-300"
                   >
                      <span className="text-light/80">Go to</span> Home
                   </Link>

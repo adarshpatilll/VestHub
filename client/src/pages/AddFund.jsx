@@ -22,7 +22,7 @@ const AddFund = () => {
 
    useEffect(() => {
       setIsFetchSchemesData(true);
-   }, []);
+   }, [setIsFetchSchemesData]);
 
    const [fundDetails, setFundDetails] = useState({
       folioNumber: "",
@@ -53,7 +53,7 @@ const AddFund = () => {
          schemes.find((data) => data.amfiCode === fundDetails.amfiCode) ||
          null
       );
-   }, [fundDetails.schemeName]);
+   }, [fundDetails.schemeName, fundDetails.amfiCode, schemes]);
 
    // Set NAV details when matched fund is found
    useEffect(() => {
@@ -150,9 +150,9 @@ const AddFund = () => {
    }
 
    return (
-      <div className="bg-dark text-light mx-auto flex min-h-full max-w-5xl flex-col items-center px-2 py-2 md:items-start">
+      <div className="mx-auto max-w-5xl">
          <motion.div
-            className="bg-dark text-light w-full max-w-md space-y-8 rounded-2xl md:max-w-full md:space-y-16"
+            className="w-full space-y-6"
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.5, ease: "easeOut" }}
@@ -164,26 +164,26 @@ const AddFund = () => {
                animate={{ opacity: 1, y: 0 }}
                transition={{ delay: 0.2 }}
             >
-               <h2 className="text-lg font-semibold">Add Funds</h2>
+               <div><p className="vh-label mb-2">PORTFOLIO / ADD</p><h1 className="vh-heading">Add a fund</h1><p className="vh-subtitle mt-2 text-sm">Enter your holding and we will calculate the rest.</p></div>
                <BackButtonOrLink isLink />
             </motion.div>
 
             {/* Form */}
             <motion.div
-               className="flex flex-col gap-4 md:grid md:grid-cols-2"
+               className="vh-panel grid gap-5 p-5 sm:grid-cols-2 sm:p-7"
                initial={{ opacity: 0 }}
                animate={{ opacity: 1 }}
                transition={{ delay: 0.3, duration: 0.5 }}
             >
                {/* Folio Number */}
                <div className="flex flex-col">
-                  <label className="text-sm">Folio Number</label>
+                  <label className="vh-label">Folio Number</label>
                   <input
                      type="text"
                      value={fundDetails.folioNumber}
                      name="folioNumber"
                      onChange={handleChange}
-                     className="mt-1 rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                     className="vh-input mt-2"
                   />
                </div>
 
@@ -232,82 +232,82 @@ const AddFund = () => {
 
                {/* Invested Amount */}
                <div className="flex flex-col">
-                  <label className="text-sm">Invested Amount</label>
+                  <label className="vh-label">Invested Amount</label>
                   <input
                      type="number"
                      value={fundDetails.investedAmount}
                      name="investedAmount"
                      onChange={handleChange}
-                     className="mt-1 rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                     className="vh-input mt-2"
                   />
                </div>
 
                {/* Units */}
                <div className="flex flex-col">
-                  <label className="text-sm">Units</label>
+                  <label className="vh-label">Units</label>
                   <input
                      type="number"
                      value={fundDetails.units}
                      name="units"
                      onChange={handleChange}
-                     className="mt-1 rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                     className="vh-input mt-2"
                   />
                </div>
 
                {/* NAV */}
                <div className="flex flex-col">
-                  <label className="text-sm">NAV</label>
+                  <label className="vh-label">NAV</label>
                   <input
                      type="text"
                      value={loadingNav ? "Loading..." : fundDetails.nav}
                      readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                     className="vh-input mt-2 cursor-not-allowed opacity-65"
                   />
                </div>
 
                {/* NAV Date */}
                <div className="flex flex-col">
-                  <label className="text-sm">NAV Date</label>
+                  <label className="vh-label">NAV Date</label>
                   <input
                      type="text"
                      value={fundDetails.navDate}
                      readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                     className="vh-input mt-2 cursor-not-allowed opacity-65"
                   />
                </div>
 
                {/* Current Amount */}
                <div className="flex flex-col">
-                  <label className="text-sm">Current Amount</label>
+                  <label className="vh-label">Current Amount</label>
                   <input
                      type="text"
                      value={fundDetails.currentAmount}
                      readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                     className="vh-input mt-2 cursor-not-allowed opacity-65"
                   />
                </div>
 
                {/* PnL */}
                <div className="flex flex-col">
-                  <label className="text-sm">PnL</label>
+                  <label className="vh-label">PnL</label>
                   <input
                      type="text"
                      value={fundDetails.pnl}
                      readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                     className="vh-input mt-2 cursor-not-allowed opacity-65"
                   />
                </div>
 
                {/* Returns */}
                <div className="flex flex-col">
-                  <label className="text-sm">Returns %</label>
+                  <label className="vh-label">Returns %</label>
                   <input
                      type="text"
                      value={
                         fundDetails.returns ? `${fundDetails.returns}%` : ""
                      }
                      readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                     className="vh-input mt-2 cursor-not-allowed opacity-65"
                   />
                </div>
             </motion.div>
@@ -315,7 +315,7 @@ const AddFund = () => {
             <motion.button
                onClick={handleAddFund}
                disabled={loading}
-               className={`text-dark w-full rounded-lg bg-yellow-600 p-3 font-medium transition-colors hover:bg-yellow-700 md:max-w-sm ${
+               className={`text-dark w-full rounded-xl bg-brand p-3 font-medium transition-colors hover:bg-yellow-700 md:max-w-sm ${
                   loading ? "cursor-not-allowed bg-yellow-700" : ""
                }`}
                initial={{ opacity: 0, scale: 0.95 }}

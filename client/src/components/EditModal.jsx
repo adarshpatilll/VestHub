@@ -90,8 +90,8 @@ const EditModal = ({
    if (loading) {
       return (
          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-            <div className="flex items-center justify-center gap-2 rounded bg-neutral-900 p-2">
-               <Loader2 className="h-8 w-8 animate-spin text-yellow-500" />{" "}
+            <div className="flex items-center justify-center gap-2 rounded bg-surface p-2">
+               <Loader2 className="h-8 w-8 animate-spin text-brand" />{" "}
                Loading...
             </div>
          </div>
@@ -117,7 +117,7 @@ const EditModal = ({
                   {/* Close button */}
                   <button
                      onClick={onClose}
-                     className="hover:text-light text-neutral-400"
+                     className="hover:text-light text-muted"
                   >
                      <X size={22} />
                   </button>
@@ -133,7 +133,7 @@ const EditModal = ({
                         value={fundDetails.folioNumber}
                         name="folioNumber"
                         onChange={handleChange}
-                        className="mt-1 rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                        className="mt-1 rounded-lg border border-line bg-surface-raised p-3"
                      />
                   </div>
 
@@ -185,7 +185,7 @@ const EditModal = ({
                         value={fundDetails.investedAmount}
                         name="investedAmount"
                         onChange={handleChange}
-                        className="mt-1 rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                        className="mt-1 rounded-lg border border-line bg-surface-raised p-3"
                      />
                   </div>
 
@@ -197,7 +197,7 @@ const EditModal = ({
                         value={fundDetails.units}
                         name="units"
                         onChange={handleChange}
-                        className="mt-1 rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                        className="mt-1 rounded-lg border border-line bg-surface-raised p-3"
                      />
                   </div>
 
@@ -208,7 +208,7 @@ const EditModal = ({
                         type="text"
                         value={loadingNav ? "Loading..." : fundDetails.nav}
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
                      />
                   </div>
 
@@ -218,7 +218,7 @@ const EditModal = ({
                         type="text"
                         value={fundDetails.navDate}
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
                      />
                   </div>
 
@@ -229,7 +229,7 @@ const EditModal = ({
                         type="text"
                         value={fundDetails.currentAmount}
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
                      />
                   </div>
 
@@ -239,7 +239,7 @@ const EditModal = ({
                         type="text"
                         value={fundDetails.pnl}
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
                      />
                   </div>
 
@@ -252,7 +252,7 @@ const EditModal = ({
                            fundDetails.returns ? `${fundDetails.returns}%` : ""
                         }
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
+                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
                      />
                   </div>
                </div>
@@ -261,7 +261,7 @@ const EditModal = ({
                <button
                   onClick={handleUpdateFund}
                   disabled={loading}
-                  className={`text-dark w-full transition-colors rounded-lg bg-yellow-600 p-3 font-medium hover:bg-yellow-700 ${
+                  className={`text-dark w-full transition-colors rounded-lg bg-brand p-3 font-medium hover:bg-yellow-700 ${
                      loading ? "cursor-not-allowed bg-yellow-700" : ""
                   }`}
                >
