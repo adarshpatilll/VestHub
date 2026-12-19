@@ -13,7 +13,7 @@ const NotFound = () => {
          exit={{ opacity: 0 }}
       >
          <motion.h1
-            className="mb-4 text-6xl font-bold text-yellow-400"
+            className="text-brand mb-4 text-6xl font-bold"
             initial={{ scale: 0.8 }}
             animate={{ scale: 1 }}
             transition={{ duration: 0.4 }}
@@ -22,7 +22,7 @@ const NotFound = () => {
          </motion.h1>
 
          <motion.p
-            className="mb-6 max-w-md text-center text-lg text-neutral-400 md:text-xl"
+            className="text-muted mb-6 max-w-md text-center text-lg md:text-xl"
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.4, delay: 0.2 }}
@@ -31,8 +31,9 @@ const NotFound = () => {
          </motion.p>
 
          <motion.button
+            type="button"
             onClick={() => navigate("/")}
-            className="text-dark flex items-center gap-2 rounded-lg bg-yellow-400 px-6 py-3 font-medium transition-colors hover:bg-yellow-500"
+            className="vh-button px-6 py-3"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
          >

@@ -35,14 +35,15 @@ export default function SearchSelect({
    const HighlightedText = ({ text, query }) => {
       if (!query) return <>{text}</>;
 
-      const regex = new RegExp(`(${query})`, "gi");
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(${escaped})`, "gi");
       const parts = text.split(regex);
 
       return (
          <>
             {parts.map((part, i) =>
-               regex.test(part) ? (
-                  <span key={i} style={{ color: "#fdc700" }}>
+               i % 2 === 1 ? (
+                  <span key={i} className="text-brand font-semibold">
                      {part}
                   </span>
                ) : (
@@ -55,14 +56,16 @@ export default function SearchSelect({
 
    return (
       <div ref={ref} className="relative flex w-full flex-col select-none">
-         {label && <label className="text-light text-sm">{label}</label>}
+         {label && <label className="vh-label mb-1">{label}</label>}
 
          {/* Input Box */}
-         <div
-            className={`mt-1 flex cursor-pointer items-center justify-between rounded-lg p-3 transition-colors ${
+         <button
+            type="button"
+            aria-expanded={open}
+            className={`bg-surface-raised mt-1 flex w-full cursor-pointer items-center justify-between rounded-xl border p-3 text-left transition-colors focus-visible:border-brand focus-visible:ring-3 ring-brand/15 focus-visible:outline-none ${
                open
-                  ? "border-light border bg-surface-raised" // active state
-                  : "border border-line bg-surface-raised"
+                  ? "border-brand ring-3 ring-brand/15" // active state
+                  : "border-line"
             }`}
             onClick={() => {
                setOpen((prev) => !prev);
@@ -81,18 +84,18 @@ export default function SearchSelect({
                     : "Select an option"}
             </span>
             <IoIosArrowDown
-               className={`ml-2 shrink-0 transition-transform ${
+               className={`text-vh-muted ml-2 shrink-0 transition-transform ${
                   open ? "rotate-180" : ""
                }`}
             />
-         </div>
+         </button>
 
          {/* Dropdown */}
          {open && (
             <motion.div
-               initial={{ opacity: 0, y: -10 }}
+               initial={{ opacity: 0, y: -6 }}
                animate={{ opacity: 1, y: 0 }}
-               className="absolute top-full left-0 z-10 mt-1 w-full rounded-lg border border-line bg-surface shadow-lg"
+               className="border-line bg-surface absolute top-full left-0 z-30 mt-1.5 w-full overflow-hidden rounded-xl border shadow-2xl"
             >
                {/* Search */}
                <input
@@ -101,7 +104,7 @@ export default function SearchSelect({
                   value={query}
                   autoFocus={autoFocus}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="w-full rounded-t-lg border-b border-line bg-surface-raised px-3 py-2 text-gray-200 focus:outline-none"
+                  className="border-line bg-surface-raised w-full rounded-t-lg border-b px-3 py-2 text-light focus:outline-none"
                />
 
                {/* Options */}
@@ -113,7 +116,7 @@ export default function SearchSelect({
                   {filtered.map((opt, idx) => (
                      <li
                         key={opt.value + idx}
-                        className="cursor-pointer px-3 py-2 text-gray-200 transition-colors hover:bg-surface-raised"
+                        className="hover:bg-surface-raised cursor-pointer px-3 py-2 text-light transition-colors"
                         onClick={() => {
                            onChange(forOnChangeReturnsObject ? opt : opt.value);
                            setOpen(false);
@@ -132,19 +135,19 @@ export default function SearchSelect({
                      query &&
                      !options.some((o) => o.value === query) && (
                         <li
-                           className="cursor-pointer px-3 py-2 font-medium text-brand transition-colors hover:bg-surface-raised"
+                           className="text-brand hover:bg-surface-raised cursor-pointer px-3 py-2 font-medium transition-colors"
                            onClick={() => {
                               onChange(query); // add the new category
                               setOpen(false);
                               setQuery("");
                            }}
                         >
-                           Add "{query}"
+                           Add &quot;{query}&quot;
                         </li>
                      )}
 
-                  {filtered.length === 0 && query === "" && (
-                     <li className="text-light/50 px-3 py-2">
+                  {filtered.length === 0 && (!allowCreate || !query.trim()) && (
+                     <li className="text-light/50 px-3 py-3 text-sm">
                         No results found
                      </li>
                   )}

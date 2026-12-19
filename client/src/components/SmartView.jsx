@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { motion } from "framer-motion";
 import {
    PiggyBank,
@@ -69,11 +70,11 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
          format: (v) => `₹ ${formatNumber(v, 2)}`,
          accent:
             totals.pnl >= 0
-               ? "border-emerald-500/50 text-emerald-400"
-               : "border-red-500/50 text-red-400",
+               ? "border-emerald-500/50 text-positive"
+               : "border-red-500/50 text-negative",
          icon: TrendingUp,
          pulseColor: totals.pnl >= 0 ? "bg-emerald-500/10" : "bg-red-500/10",
-         textColor: totals.pnl >= 0 ? "text-emerald-400" : "text-red-400",
+         textColor: totals.pnl >= 0 ? "text-positive" : "text-negative",
       },
       {
          label: "Overall Returns",
@@ -93,17 +94,32 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
       },
    ];
 
+   useEffect(() => {
+      const onKeyDown = (e) => {
+         if (e.key === "Escape") onClose?.();
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => window.removeEventListener("keydown", onKeyDown);
+   }, [onClose]);
+
    return (
-      <motion.div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <motion.div
+         onClick={onClose}
+         className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      >
          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.5 }}
-            className="mx-4 w-full max-w-sm rounded-2xl bg-surface p-5 shadow-xl md:max-w-xl"
+            exit={{ opacity: 0, scale: 0.94 }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Smart View"
+            className="mx-4 w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-2xl md:max-w-xl"
          >
             {/* Header */}
             <div className="mb-4 flex items-center justify-between">
-               <h2 className="text-lg font-semibold text-neutral-100">
+               <h2 className="text-lg font-semibold text-light">
                   Smart View
                </h2>
                <button
@@ -124,7 +140,7 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
                   >
                      {/* Pulsing Background */}
                      <motion.div
-                        className={`absolute inset-0 rounded-lg ${item.pulseColor || "bg-[#314253]/10"}`}
+                        className={`absolute inset-0 rounded-lg ${item.pulseColor || "bg-line/10"}`}
                         initial={{ opacity: 0.2 }}
                         animate={{ opacity: [0.2, 0.5, 0.2] }}
                         transition={{
@@ -142,7 +158,7 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
                         </div>
                         <p
                            className={`mt-2 text-base font-semibold tracking-wide ${
-                              item.textColor || "text-neutral-200"
+                              item.textColor || "text-light"
                            }`}
                         >
                            {item.format(item.value)}

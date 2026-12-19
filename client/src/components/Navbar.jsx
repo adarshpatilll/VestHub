@@ -1,5 +1,16 @@
-import { NavLink, Link } from "react-router-dom";
-import { LayoutDashboard, WalletCards, CirclePlus, UsersRound, Settings, LogOut } from "lucide-react";
+import { useState } from "react";
+import { NavLink, Link, useLocation } from "react-router-dom";
+import {
+   LayoutDashboard,
+   WalletCards,
+   CirclePlus,
+   UsersRound,
+   Settings,
+   LogOut,
+   TrendingUp,
+   PanelLeftClose,
+   PanelLeftOpen,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useAuthContext } from "../context/AuthContext";
 
@@ -11,8 +22,33 @@ const links = [
    { to: "/account", label: "Account", icon: Settings },
 ];
 
-const Navbar = () => {
+const routeTitles = [
+   { match: (p) => p === "/", title: "Portfolio overview" },
+   { match: (p) => p === "/funds", title: "Manage portfolio" },
+   { match: (p) => p.startsWith("/funds/view-funds"), title: "My funds" },
+   { match: (p) => p.startsWith("/funds/edit-funds"), title: "Manage funds" },
+   { match: (p) => p.startsWith("/funds/add-fund"), title: "Add fund" },
+   {
+      match: (p) => p.startsWith("/funds/shared-funds"),
+      title: "Shared portfolios",
+   },
+   { match: (p) => p.startsWith("/account"), title: "Account settings" },
+];
+
+const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
    const { user, logoutUser } = useAuthContext();
+   const [failedPhotoURL, setFailedPhotoURL] = useState(null);
+   const photoURL = user?.photoURL;
+   const showPhoto = photoURL && photoURL !== failedPhotoURL;
+   const { pathname } = useLocation();
+   const toggleLabel = sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
+   const SidebarToggleIcon = sidebarCollapsed ? PanelLeftOpen : PanelLeftClose;
+   const labelVisibility = sidebarCollapsed ? "opacity-0" : "opacity-100";
+
+   const pageTitle =
+      routeTitles.find((r) => r.match(pathname))?.title ||
+      "Your investment space";
+
    const logout = async () => {
       try {
          await logoutUser();
@@ -24,34 +60,161 @@ const Navbar = () => {
 
    return (
       <>
-         <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-[#0e151d] px-4 py-6 md:flex">
-            <Link to="/" className="px-3 text-2xl font-bold tracking-tight text-brand">VestHub</Link>
-            <p className="px-3 pt-1 text-[10px] font-medium tracking-[.2em] text-muted">INVESTMENT SPACE</p>
-            <nav className="mt-10 flex flex-col gap-1" aria-label="Main navigation">
+         {/* Navigation sidebar */}
+         <aside
+            id="desktop-sidebar"
+            className="border-line bg-nav fixed inset-y-0 left-0 z-40 hidden w-[var(--vh-sidebar-width)] flex-col overflow-x-hidden overflow-y-auto border-r px-4 py-6 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-in-out md:flex"
+         >
+            <Link
+               to="/"
+               aria-label="VestHub home"
+               title={sidebarCollapsed ? "VestHub home" : undefined}
+               className="text-brand flex items-center gap-2.5 px-2 text-2xl font-bold tracking-tight"
+            >
+               <span className="bg-brand/15 text-brand flex size-8 shrink-0 items-center justify-center rounded-xl">
+                  <TrendingUp size={18} strokeWidth={2.2} />
+               </span>
+               <span
+                  className={
+                     "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
+                     labelVisibility
+                  }
+               >
+                  VestHub
+               </span>
+            </Link>
+
+            <p
+               aria-hidden={sidebarCollapsed}
+               className={
+                  "text-muted px-2 pt-1.5 text-[10px] font-medium tracking-[.2em] whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
+                  labelVisibility
+               }
+            >
+               INVESTMENT SPACE
+            </p>
+
+            <nav
+               className="mt-8 flex flex-col gap-1"
+               aria-label="Main navigation"
+            >
                {links.map(({ to, label, icon: Icon, exact }) => (
-                  <NavLink key={to} to={to} end={exact}
-                     className={({ isActive }) => "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors " + (isActive ? "bg-[#352c1b] text-brand" : "text-muted hover:bg-surface-raised hover:text-light")}>
-                     <Icon size={18} strokeWidth={1.8} />
-                     {label}
+                  <NavLink
+                     key={to}
+                     to={to}
+                     end={exact}
+                     aria-label={label}
+                     title={sidebarCollapsed ? label : undefined}
+                     className={({ isActive }) =>
+                        "flex items-center gap-3 overflow-hidden rounded-xl px-[0.90625rem] py-3 text-sm font-medium transition-colors " +
+                        (isActive ||
+                        (to === "/funds/view-funds" &&
+                           pathname.startsWith("/funds/edit-funds"))
+                           ? "bg-brand-soft text-brand"
+                           : "text-muted hover:bg-surface-raised hover:text-light")
+                     }
+                  >
+                     <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+                     <span
+                        className={
+                           "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
+                           labelVisibility
+                        }
+                     >
+                        {label}
+                     </span>
                   </NavLink>
                ))}
             </nav>
-            <div className="mt-auto border-t border-line pt-4">
-               <p className="truncate px-3 text-xs text-muted">{user?.email || "Investor"}</p>
-               <button onClick={logout} className="mt-3 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted hover:bg-surface-raised hover:text-light">
-                  <LogOut size={18} /> Sign out
+
+            <div className="border-line mt-auto border-t pt-4">
+               <p
+                  aria-hidden={sidebarCollapsed}
+                  className={
+                     "text-muted truncate px-2 text-xs motion-safe:transition-opacity motion-safe:duration-200 " +
+                     labelVisibility
+                  }
+                  title={
+                     sidebarCollapsed ? undefined : user?.email || "Investor"
+                  }
+               >
+                  {user?.email || "Investor"}
+               </p>
+               <button
+                  type="button"
+                  onClick={logout}
+                  aria-label="Sign out"
+                  title={sidebarCollapsed ? "Sign out" : undefined}
+                  className="text-muted hover:bg-surface-raised hover:text-vh-red mt-3 flex w-full items-center gap-3 overflow-hidden rounded-xl px-[0.90625rem] py-3 text-sm transition-colors"
+               >
+                  <LogOut size={18} className="shrink-0" />
+                  <span
+                     className={
+                        "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
+                        labelVisibility
+                     }
+                  >
+                     Sign out
+                  </span>
                </button>
             </div>
          </aside>
-         <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-dark/95 px-5 backdrop-blur-xl md:left-60 md:px-8">
-            <Link to="/" className="text-xl font-bold text-brand md:hidden">VestHub</Link>
-            <span className="hidden text-xs text-muted md:block">Your investment space</span>
-            <div className="flex items-center gap-3">
-               <span className="hidden max-w-48 truncate text-xs text-muted sm:block">{user?.email}</span>
-               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#352c1b] text-xs font-bold text-brand" aria-label="Account avatar">
-                  {(user?.displayName || user?.email || "V").slice(0, 2).toUpperCase()}
+
+         {/* Header */}
+         <header className="border-line bg-dark/95 fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b px-5 backdrop-blur-xl motion-safe:transition-[left] motion-safe:duration-300 motion-safe:ease-in-out md:left-[var(--vh-sidebar-width)] md:px-8">
+            <Link
+               to="/"
+               className="text-brand flex items-center gap-2 text-xl font-bold md:hidden"
+            >
+               <TrendingUp size={18} strokeWidth={2.2} />
+               VestHub
+            </Link>
+
+            <div className="hidden min-w-0 items-center gap-4 md:flex">
+               <button
+                  type="button"
+                  aria-label={toggleLabel}
+                  title={toggleLabel}
+                  aria-expanded={!sidebarCollapsed}
+                  aria-controls="desktop-sidebar"
+                  onClick={onToggleSidebar}
+                  className="text-muted hover:bg-surface-raised hover:text-light grid size-9 shrink-0 place-items-center rounded-lg transition-colors"
+               >
+                  <SidebarToggleIcon size={18} aria-hidden="true" />
+               </button>
+               <span className="text-light/90 truncate text-sm font-medium">
+                  {pageTitle}
                </span>
             </div>
+
+            <Link
+               to="/account"
+               className="hover:bg-surface-raised/70 flex items-center gap-3 rounded-full py-1 pr-1 pl-2 transition-colors"
+               title="Account settings"
+               aria-label="Account settings"
+            >
+               <span className="text-muted hidden max-w-48 truncate text-xs sm:block">
+                  {user?.displayName || user?.email}
+               </span>
+
+               <span
+                  className="border-brand/25 bg-brand-soft text-brand flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xs font-bold"
+                  aria-hidden="true"
+               >
+                  {showPhoto ? (
+                     <img
+                        src={photoURL}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        onError={() => setFailedPhotoURL(photoURL)}
+                     />
+                  ) : (
+                     (user?.displayName || user?.email || "V")
+                        .slice(0, 2)
+                        .toUpperCase()
+                  )}
+               </span>
+            </Link>
          </header>
       </>
    );

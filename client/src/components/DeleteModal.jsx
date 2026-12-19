@@ -1,40 +1,67 @@
+import { useEffect } from "react";
 import { motion } from "framer-motion";
+import { AlertTriangle, Loader2 } from "lucide-react";
 
-const DeleteModal = ({ fund, onConfirm, onCancel }) => {
+const DeleteModal = ({ fund, onConfirm, onCancel, deleting = false }) => {
+   useEffect(() => {
+      if (!fund) return;
+      const onKeyDown = (e) => {
+         if (e.key === "Escape" && !deleting) onCancel?.();
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => window.removeEventListener("keydown", onKeyDown);
+   }, [fund, deleting, onCancel]);
+
    if (!fund) return null;
 
    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div
+         className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+         onClick={() => !deleting && onCancel?.()}
+      >
          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            className="bg-dark text-light hide-scrollbar relative w-[90%] rounded-xl p-4 shadow-xl sm:w-[90%] sm:rounded-2xl sm:p-6 md:w-full md:max-w-md"
+            exit={{ opacity: 0, scale: 0.94 }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-fund-title"
+            className="vh-panel relative w-full max-w-md p-6 shadow-2xl"
          >
-            <h2 className="mb-2 text-lg font-semibold text-light">
-               Delete Fund
-            </h2>
-            <p className="mb-4 text-sm text-neutral-300">
+            <div className="mb-4 flex items-center gap-3">
+               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-vh-red">
+                  <AlertTriangle size={20} />
+               </span>
+               <h2 id="delete-fund-title" className="text-lg font-semibold text-light">
+                  Delete fund
+               </h2>
+            </div>
+            <p className="mb-6 text-sm leading-relaxed text-muted">
                Are you sure you want to delete{" "}
                <span className="font-medium text-brand">
                   {fund.schemeName}
                </span>
-               ? <br />
-               This action cannot be undone.
+               ? This action cannot be undone.
             </p>
 
             <div className="flex justify-end gap-3">
                <button
+                  type="button"
+                  disabled={deleting}
                   onClick={onCancel}
-                  className="rounded-md bg-[#314253] px-4 py-2 text-sm font-medium text-white hover:bg-neutral-600"
+                  className="vh-chip px-4 py-2.5 text-sm font-medium transition-colors hover:text-light disabled:opacity-50"
                >
                   Cancel
                </button>
                <button
+                  type="button"
+                  disabled={deleting}
                   onClick={() => onConfirm(fund)}
-                  className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500"
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-800 disabled:opacity-60"
                >
-                  Confirm
+                  {deleting && <Loader2 size={15} className="animate-spin" />}
+                  {deleting ? "Deleting..." : "Delete"}
                </button>
             </div>
          </motion.div>

@@ -1,8 +1,4 @@
-export const getCalculations = (
-   units: string,
-   nav: string,
-   invested: string,
-): { currentAmount: number; pnl: number; returns: number } => {
+export const getCalculations = (units, nav, invested) => {
    const u = parseFloat(units) || 0;
    const n = parseFloat(nav) || 0;
    const i = parseFloat(invested) || 0;

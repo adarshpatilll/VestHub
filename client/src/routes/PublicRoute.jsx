@@ -1,14 +1,14 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuthContext } from "../context/AuthContext";
+import CircularLoader from "../components/CircularLoader";
 
 const PublicRoute = () => {
    const { user, loading } = useAuthContext();
 
    if (loading)
       return (
-         <div className="bg-dark flex h-screen w-full items-center justify-center gap-2">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-yellow-500 border-t-transparent"></div>
-            <span className="text-light">Loading...</span>
+         <div className="flex min-h-screen w-full items-center justify-center bg-dark">
+            <CircularLoader label="Checking session..." />
          </div>
       );
 

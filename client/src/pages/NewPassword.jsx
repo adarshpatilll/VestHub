@@ -24,7 +24,7 @@ const NewPassword = () => {
       } else {
          navigate("/login", { replace: true });
       }
-   }, [oobCode]);
+   }, [oobCode, navigate]);
 
    const handleNewPassword = async (e) => {
       e.preventDefault();
@@ -77,7 +77,7 @@ const NewPassword = () => {
                <button
                   type="submit"
                   disabled={loading}
-                  className="text-light max-xs:p-2 w-full rounded-lg bg-brand p-3 transition hover:bg-amber-300"
+                  className="text-on-action max-xs:p-2 w-full rounded-lg bg-action p-3 transition hover:bg-action-hover"
                >
                   {loading ? "Updating..." : "Update Password"}
                </button>

@@ -22,7 +22,7 @@ const Funds = () => {
    return isBase ? <section className="space-y-6">
       <div><p className="vh-label mb-2">Portfolio</p><h1 className="vh-heading text-3xl">Manage funds</h1><p className="vh-subtitle mt-1 text-sm">Everything you need to keep your investments organised.</p></div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{actions.map(({ icon: Icon, title, detail, to }) => <Link key={to} to={to} className="vh-panel group flex min-h-44 flex-col justify-between p-5 transition-all hover:-translate-y-1 hover:border-brand/50">
-         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#352c1b] text-brand"><Icon size={20} /></span>
+         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon size={20} /></span>
          <div className="flex items-end justify-between gap-3"><div><h2 className="text-base font-semibold">{title}</h2><p className="mt-1 text-xs text-muted">{detail}</p></div><ArrowUpRight size={18} className="shrink-0 text-muted group-hover:text-brand" /></div>
       </Link>)}</div>
    </section> : <Outlet />;

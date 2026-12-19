@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { Edit, Loader2, X } from "lucide-react";
 import { getCalculations } from "../lib/getCalculations";
 import { toast } from "sonner";
 import SearchSelect from "../components/SearchSelect";
@@ -12,7 +12,6 @@ const EditModal = ({
    onClose,
    edit,
    categories,
-   error,
    loading,
    setActiveCategory,
 }) => {
@@ -32,6 +31,7 @@ const EditModal = ({
 
          setFundDetails((prev) => ({
             ...prev,
+            amfiCode: fetchedNav?.amfiCode ?? prev.amfiCode,
             nav: fetchedNav?.latestNav || prev.nav,
             navDate: fetchedNav?.navDate || prev.navDate,
          }));
@@ -69,30 +69,50 @@ const EditModal = ({
 
    // Handle Update
    const handleUpdateFund = async () => {
-      const isAllFieldsFilled = Object.values(fundDetails).every((f) => f);
+      const requiredFields = [
+         "folioNumber",
+         "schemeName",
+         "category",
+         "investedAmount",
+         "units",
+         "nav",
+      ];
+      const hasMissing = requiredFields.some(
+         (key) =>
+            fundDetails[key] === "" ||
+            fundDetails[key] === null ||
+            fundDetails[key] === undefined,
+      );
 
-      if (!isAllFieldsFilled) {
+      if (hasMissing) {
          toast.error("All fields are required");
          return;
       }
 
-      await edit(fundDetails.id, fundDetails);
-
-      if (error) {
-         toast.error(`Failed to update fund: ${error}`);
-      } else {
+      try {
+         await edit(fundDetails.id, fundDetails);
          setActiveCategory(null);
          toast.success("Fund updated successfully");
          onClose();
+      } catch (error) {
+         toast.error(error.message || "Could not update fund.");
       }
    };
 
+   useEffect(() => {
+      const onKeyDown = (e) => {
+         if (e.key === "Escape" && !loading) onClose?.();
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => window.removeEventListener("keydown", onKeyDown);
+   }, [loading, onClose]);
+
    if (loading) {
       return (
-         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-            <div className="flex items-center justify-center gap-2 rounded bg-surface p-2">
-               <Loader2 className="h-8 w-8 animate-spin text-brand" />{" "}
-               Loading...
+         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+            <div className="vh-panel flex items-center justify-center gap-3 px-5 py-4">
+               <Loader2 className="text-brand h-6 w-6 animate-spin" />{" "}
+               <span className="text-light text-sm">Updating fund...</span>
             </div>
          </div>
       );
@@ -100,31 +120,48 @@ const EditModal = ({
 
    return (
       <AnimatePresence>
-         <div className="absolute inset-0 top-0 right-0 bottom-0 left-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+         <div
+            onClick={onClose}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+         >
             {/* Animated Modal */}
             <motion.div
-               initial={{ opacity: 0, scale: 0.9 }}
+               initial={{ opacity: 0, scale: 0.94 }}
                animate={{ opacity: 1, scale: 1 }}
-               exit={{ opacity: 0, scale: 0.5 }}
-               className="bg-dark text-light hide-scrollbar flex max-h-[80vh] w-[90%] flex-col gap-7 overflow-y-auto rounded-xl p-4 sm:w-[90%] sm:max-w-3xl sm:rounded-2xl sm:p-6"
+               exit={{ opacity: 0, scale: 0.94 }}
+               onClick={(e) => e.stopPropagation()}
+               role="dialog"
+               aria-modal="true"
+               aria-labelledby="edit-fund-title"
+               className="vh-panel flex max-h-[85dvh] w-full max-w-3xl flex-col overflow-hidden shadow-2xl"
             >
-               <div className="flex w-full items-center justify-between">
+               <div className="border-line flex shrink-0 items-center justify-between gap-3 border-b px-5 py-4 sm:px-7">
                   {/* Header */}
-                  <h2 className="text-lg font-semibold sm:text-xl">
-                     Edit Fund
-                  </h2>
+                  <div className="flex items-center gap-3">
+                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft">
+                        <Edit size={20} className="text-brand" />
+                     </span>
+                     <h2
+                        id="edit-fund-title"
+                        className="text-light text-lg font-semibold sm:text-xl"
+                     >
+                        Edit Fund
+                     </h2>
+                  </div>
 
                   {/* Close button */}
                   <button
+                     type="button"
                      onClick={onClose}
-                     className="hover:text-light text-muted"
+                     aria-label="Close edit modal"
+                     className="text-muted hover:bg-surface-raised hover:text-light rounded-lg p-1.5 transition-colors"
                   >
-                     <X size={22} />
+                     <X size={20} />
                   </button>
                </div>
 
                {/* Form */}
-               <div className="grid grid-cols-1 gap-4 md:grid md:grid-cols-2 md:gap-6 md:space-y-0">
+               <div className="vh-edit-scroll grid min-h-0 grid-cols-2 gap-4 overflow-y-auto overscroll-y-contain px-5 py-5 sm:px-7 md:gap-6">
                   {/* Folio Number */}
                   <div className="col-span-2 flex flex-col md:col-span-1">
                      <label className="text-sm">Folio Number</label>
@@ -133,7 +170,7 @@ const EditModal = ({
                         value={fundDetails.folioNumber}
                         name="folioNumber"
                         onChange={handleChange}
-                        className="mt-1 rounded-lg border border-line bg-surface-raised p-3"
+                        className="border-line bg-surface-raised mt-1 rounded-lg border p-3"
                      />
                   </div>
 
@@ -185,7 +222,7 @@ const EditModal = ({
                         value={fundDetails.investedAmount}
                         name="investedAmount"
                         onChange={handleChange}
-                        className="mt-1 rounded-lg border border-line bg-surface-raised p-3"
+                        className="border-line bg-surface-raised mt-1 rounded-lg border p-3"
                      />
                   </div>
 
@@ -197,7 +234,7 @@ const EditModal = ({
                         value={fundDetails.units}
                         name="units"
                         onChange={handleChange}
-                        className="mt-1 rounded-lg border border-line bg-surface-raised p-3"
+                        className="border-line bg-surface-raised mt-1 rounded-lg border p-3"
                      />
                   </div>
 
@@ -208,7 +245,7 @@ const EditModal = ({
                         type="text"
                         value={loadingNav ? "Loading..." : fundDetails.nav}
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
+                        className="border-line bg-surface-raised mt-1 cursor-not-allowed rounded-lg border p-3"
                      />
                   </div>
 
@@ -218,7 +255,7 @@ const EditModal = ({
                         type="text"
                         value={fundDetails.navDate}
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
+                        className="border-line bg-surface-raised mt-1 cursor-not-allowed rounded-lg border p-3"
                      />
                   </div>
 
@@ -229,7 +266,7 @@ const EditModal = ({
                         type="text"
                         value={fundDetails.currentAmount}
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
+                        className="border-line bg-surface-raised mt-1 cursor-not-allowed rounded-lg border p-3"
                      />
                   </div>
 
@@ -239,7 +276,7 @@ const EditModal = ({
                         type="text"
                         value={fundDetails.pnl}
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
+                        className="border-line bg-surface-raised mt-1 cursor-not-allowed rounded-lg border p-3"
                      />
                   </div>
 
@@ -252,21 +289,29 @@ const EditModal = ({
                            fundDetails.returns ? `${fundDetails.returns}%` : ""
                         }
                         readOnly
-                        className="mt-1 cursor-not-allowed rounded-lg border border-line bg-surface-raised p-3"
+                        className="border-line bg-surface-raised mt-1 cursor-not-allowed rounded-lg border p-3"
                      />
                   </div>
                </div>
 
-               {/* Update button */}
-               <button
-                  onClick={handleUpdateFund}
-                  disabled={loading}
-                  className={`text-dark w-full transition-colors rounded-lg bg-brand p-3 font-medium hover:bg-yellow-700 ${
-                     loading ? "cursor-not-allowed bg-yellow-700" : ""
-                  }`}
-               >
-                  {loading ? "Updating..." : "Update Fund"}
-               </button>
+               {/* Cancel and Save changes buttons */}
+               <div className="border-line flex shrink-0 flex-wrap justify-end gap-3 border-t px-5 py-4 sm:px-7">
+                  <button
+                     type="button"
+                     onClick={onClose}
+                     className="vh-chip hover:text-light px-5 py-2.5 text-sm font-medium"
+                  >
+                     Cancel
+                  </button>
+                  <button
+                     type="button"
+                     onClick={handleUpdateFund}
+                     disabled={loading}
+                     className="vh-button px-6 py-2.5 text-sm"
+                  >
+                     {loading ? "Updating..." : "Save changes"}
+                  </button>
+               </div>
             </motion.div>
          </div>
       </AnimatePresence>

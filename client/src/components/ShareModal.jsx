@@ -14,7 +14,7 @@ const ShareModal = ({ value, onConfirm, onCancel }) => {
             <h2 className="text-light mb-2 text-lg font-semibold">
                Share Fund
             </h2>
-            <p className="mb-4 text-sm text-neutral-300">
+            <p className="mb-4 text-sm text-muted">
                Are you sure you want to share with{" "}
                <span className="font-medium text-brand">
                   {value}
@@ -25,13 +25,13 @@ const ShareModal = ({ value, onConfirm, onCancel }) => {
             <div className="flex justify-end gap-3">
                <button
                   onClick={onCancel}
-                  className="rounded-md bg-[#314253] px-4 py-2 text-sm font-medium text-white hover:bg-neutral-600"
+                  className="rounded-md border border-line bg-surface-raised px-4 py-2 text-sm font-medium text-light hover:bg-line"
                >
                   Cancel
                </button>
                <button
                   onClick={() => onConfirm(value)}
-                  className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500"
+                  className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
                >
                   Confirm
                </button>

@@ -1,7 +1,9 @@
 import { Toaster } from "sonner";
+import { useTheme } from "../context/useTheme";
 import { useEffect, useState } from "react";
 
 const ResponsiveToaster = () => {
+	const { theme } = useTheme();
 	const [position, setPosition] = useState("top-center");
 
 	useEffect(() => {
@@ -26,7 +28,7 @@ const ResponsiveToaster = () => {
 			closeButton={position === "top-right" ? true : false}
 			position={position}
 			richColors
-			theme="dark"
+			theme={theme}
 		/>
 	);
 };

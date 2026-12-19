@@ -1,3 +1,19 @@
 {
-   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+   "rewrites": [
+      {
+         "source": "/((?!assets(?:/|$)|icons(?:/|$)|.*\\.[^/]+$).*)",
+         "destination": "/index.html"
+      }
+   ],
+   "headers": [
+      {
+         "source": "/((?:funds(?:/.*)?|account/?|reset-password/?|new-password/?))",
+         "headers": [
+            {
+               "key": "X-Robots-Tag",
+               "value": "noindex"
+            }
+         ]
+      }
+   ]
 }

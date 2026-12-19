@@ -1,15 +1,45 @@
+import { useEffect, useState } from "react";
 import { Outlet, ScrollRestoration } from "react-router-dom";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 
-const Layout = () => (
-   <div className="min-h-screen bg-dark text-light">
-      <ScrollRestoration />
-      <Navbar />
-      <main className="min-h-screen px-4 pb-28 pt-24 sm:px-6 md:ml-60 md:px-8 md:pb-12">
-         <div className="mx-auto max-w-7xl"><Outlet /></div>
-      </main>
-      <Footer />
-   </div>
-);
+const sidebarStorageKey = "vesthub-sidebar-collapsed";
+
+const Layout = () => {
+   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+      try {
+         return window.localStorage.getItem(sidebarStorageKey) === "true";
+      } catch {
+         return false;
+      }
+   });
+
+   useEffect(() => {
+      try {
+         window.localStorage.setItem(sidebarStorageKey, String(sidebarCollapsed));
+      } catch {
+         // The sidebar still works for this session if storage is blocked.
+      }
+   }, [sidebarCollapsed]);
+
+   return (
+      <div
+         className="bg-dark text-light min-h-screen"
+         style={{ "--vh-sidebar-width": sidebarCollapsed ? "5rem" : "15rem" }}
+      >
+         <ScrollRestoration />
+         <Navbar
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleSidebar={() => setSidebarCollapsed((collapsed) => !collapsed)}
+         />
+         <main className="min-h-screen px-4 pt-24 pb-28 sm:px-6 md:ml-[var(--vh-sidebar-width)] md:px-8 md:pb-12 motion-safe:transition-[margin-left] motion-safe:duration-300 motion-safe:ease-in-out">
+            <div className="mx-auto max-w-7xl">
+               <Outlet />
+            </div>
+         </main>
+         <Footer />
+      </div>
+   );
+};
+
 export default Layout;
