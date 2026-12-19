@@ -1,15 +1,12 @@
 export const searchFilter = (funds = [], query = "") => {
-   const filtered = funds.filter((fund) => {
-      if (Object.keys(fund).includes("label")) {
-         const name = fund.label.toLowerCase();
-         const words = query.toLowerCase().split(" ");
-         return words.every((word) => name.includes(word));
-      } else {
-         const name = fund.schemeName.toLowerCase();
-         const words = query.toLowerCase().split(" ");
-         return words.every((word) => name.includes(word));
-      }
-   });
+   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+   if (!words.length) return funds;
 
-   return filtered;
+   return funds.filter((fund) => {
+      const haystack = Object.prototype.hasOwnProperty.call(fund, "label")
+         ? String(fund.label || "").toLowerCase()
+         : `${fund.schemeName || ""} ${fund.folioNumber || ""}`.toLowerCase();
+
+      return words.every((word) => haystack.includes(word));
+   });
 };

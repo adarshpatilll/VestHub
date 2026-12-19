@@ -1,108 +1,222 @@
-import { Link, NavLink } from "react-router-dom";
-import { RiLogoutCircleRLine } from "react-icons/ri";
+import { useState } from "react";
+import { NavLink, Link, useLocation } from "react-router-dom";
+import {
+   LayoutDashboard,
+   WalletCards,
+   CirclePlus,
+   UsersRound,
+   Settings,
+   LogOut,
+   TrendingUp,
+   PanelLeftClose,
+   PanelLeftOpen,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useAuthContext } from "../context/AuthContext";
-import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
 
 const links = [
-   { to: "/", label: "Home" },
-   { to: "/funds", label: "Manage Funds" },
-   { to: "/account", label: "Account" },
+   { to: "/", label: "Overview", icon: LayoutDashboard, exact: true },
+   { to: "/funds/view-funds", label: "My funds", icon: WalletCards },
+   { to: "/funds/add-fund", label: "Add fund", icon: CirclePlus },
+   { to: "/funds/shared-funds", label: "Shared funds", icon: UsersRound },
+   { to: "/account", label: "Account", icon: Settings },
 ];
 
-const Navbar = () => {
-   const { logoutUser, getUserDetails } = useAuthContext();
+const routeTitles = [
+   { match: (p) => p === "/", title: "Portfolio overview" },
+   { match: (p) => p === "/funds", title: "Manage portfolio" },
+   { match: (p) => p.startsWith("/funds/view-funds"), title: "My funds" },
+   { match: (p) => p.startsWith("/funds/edit-funds"), title: "Manage funds" },
+   { match: (p) => p.startsWith("/funds/add-fund"), title: "Add fund" },
+   {
+      match: (p) => p.startsWith("/funds/shared-funds"),
+      title: "Shared portfolios",
+   },
+   { match: (p) => p.startsWith("/account"), title: "Account settings" },
+];
 
-   const [userDetails, setUserDetails] = useState(null);
+const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
+   const { user, logoutUser } = useAuthContext();
+   const [failedPhotoURL, setFailedPhotoURL] = useState(null);
+   const photoURL = user?.photoURL;
+   const showPhoto = photoURL && photoURL !== failedPhotoURL;
+   const { pathname } = useLocation();
+   const toggleLabel = sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
+   const SidebarToggleIcon = sidebarCollapsed ? PanelLeftOpen : PanelLeftClose;
+   const labelVisibility = sidebarCollapsed ? "opacity-0" : "opacity-100";
 
-   useEffect(() => {
-      const fetchUserDetails = async () => {
-         const details = await getUserDetails();
-         setUserDetails(details);
-      };
+   const pageTitle =
+      routeTitles.find((r) => r.match(pathname))?.title ||
+      "Your investment space";
 
-      fetchUserDetails();
-   }, [getUserDetails]);
-
-   const handleLogout = async () => {
+   const logout = async () => {
       try {
          await logoutUser();
-         toast.success(`Goodbye, ${userDetails?.name || "Investor"}!`, {
-            duration: 3000,
-         });
-      } catch (error) {
-         toast.error("Failed to log out. Try again.");
+         toast.success("Signed out successfully");
+      } catch {
+         toast.error("Could not sign out. Please try again.");
       }
    };
 
    return (
-      <motion.nav
-         initial={{ y: -60, opacity: 0 }}
-         animate={{ y: 0, opacity: 1 }}
-         transition={{ duration: 0.5, ease: "easeOut" }}
-         className="bg-dark text-light fixed top-0 left-0 right-0 z-40 flex h-14 w-full items-center justify-between border-b border-b-neutral-600 px-5 py-1"
-      >
-         {/* Logo */}
-         <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.4, delay: 0.2 }}
+      <>
+         {/* Navigation sidebar */}
+         <aside
+            id="desktop-sidebar"
+            className="border-line bg-nav fixed inset-y-0 left-0 z-40 hidden w-[var(--vh-sidebar-width)] flex-col overflow-x-hidden overflow-y-auto border-r px-4 py-6 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-in-out md:flex"
          >
             <Link
-               to={"/"}
-               className="flex items-center justify-center text-xl font-bold tracking-wider"
+               to="/"
+               aria-label="VestHub home"
+               title={sidebarCollapsed ? "VestHub home" : undefined}
+               className="text-brand flex items-center gap-2.5 px-2 text-2xl font-bold tracking-tight"
             >
-               Vest <span className="text-yellow-300">Hub</span>
-            </Link>
-         </motion.div>
-
-         {/* Links */}
-         <motion.div
-            className="hidden w-auto items-center justify-between gap-2 text-sm md:flex"
-            initial="hidden"
-            animate="visible"
-            variants={{
-               hidden: {},
-               visible: {
-                  transition: { staggerChildren: 0.15, delayChildren: 0.3 },
-               },
-            }}
-         >
-            {links.map(({ to, label }) => (
-               <motion.div
-                  key={to}
-                  variants={{
-                     hidden: { opacity: 0, y: -10 },
-                     visible: { opacity: 1, y: 0 },
-                  }}
-                  transition={{ duration: 0.3, ease: "easeOut" }}
+               <span className="bg-brand/15 text-brand flex size-8 shrink-0 items-center justify-center rounded-xl">
+                  <TrendingUp size={18} strokeWidth={2.2} />
+               </span>
+               <span
+                  className={
+                     "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
+                     labelVisibility
+                  }
                >
+                  VestHub
+               </span>
+            </Link>
+
+            <p
+               aria-hidden={sidebarCollapsed}
+               className={
+                  "text-muted px-2 pt-1.5 text-[10px] font-medium tracking-[.2em] whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
+                  labelVisibility
+               }
+            >
+               INVESTMENT SPACE
+            </p>
+
+            <nav
+               className="mt-8 flex flex-col gap-1"
+               aria-label="Main navigation"
+            >
+               {links.map(({ to, label, icon: Icon, exact }) => (
                   <NavLink
+                     key={to}
                      to={to}
+                     end={exact}
+                     aria-label={label}
+                     title={sidebarCollapsed ? label : undefined}
                      className={({ isActive }) =>
-                        `hover:bg-light/15 rounded-md px-4 py-1 transition-colors duration-200 ${
-                           isActive ? "bg-light/15" : ""
-                        }`
+                        "flex items-center gap-3 overflow-hidden rounded-xl px-[0.90625rem] py-3 text-sm font-medium transition-colors " +
+                        (isActive ||
+                        (to === "/funds/view-funds" &&
+                           pathname.startsWith("/funds/edit-funds"))
+                           ? "bg-brand-soft text-brand"
+                           : "text-muted hover:bg-surface-raised hover:text-light")
                      }
                   >
-                     {label}
+                     <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+                     <span
+                        className={
+                           "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
+                           labelVisibility
+                        }
+                     >
+                        {label}
+                     </span>
                   </NavLink>
-               </motion.div>
-            ))}
-         </motion.div>
+               ))}
+            </nav>
 
-         {/* Logout Button */}
-         <motion.button
-            onClick={handleLogout}
-            whileTap={{ scale: 0.9 }}
-            whileHover={{ scale: 1.06 }}
-            transition={{ type: "spring", stiffness: 300 }}
-            className="text-dark rounded-full bg-yellow-500 px-2 py-2 transition-colors duration-200 hover:bg-yellow-600"
-         >
-            <RiLogoutCircleRLine size={20} />
-         </motion.button>
-      </motion.nav>
+            <div className="border-line mt-auto border-t pt-4">
+               <p
+                  aria-hidden={sidebarCollapsed}
+                  className={
+                     "text-muted truncate px-2 text-xs motion-safe:transition-opacity motion-safe:duration-200 " +
+                     labelVisibility
+                  }
+                  title={
+                     sidebarCollapsed ? undefined : user?.email || "Investor"
+                  }
+               >
+                  {user?.email || "Investor"}
+               </p>
+               <button
+                  type="button"
+                  onClick={logout}
+                  aria-label="Sign out"
+                  title={sidebarCollapsed ? "Sign out" : undefined}
+                  className="text-muted hover:bg-surface-raised hover:text-vh-red mt-3 flex w-full items-center gap-3 overflow-hidden rounded-xl px-[0.90625rem] py-3 text-sm transition-colors"
+               >
+                  <LogOut size={18} className="shrink-0" />
+                  <span
+                     className={
+                        "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
+                        labelVisibility
+                     }
+                  >
+                     Sign out
+                  </span>
+               </button>
+            </div>
+         </aside>
+
+         {/* Header */}
+         <header className="border-line bg-dark/95 fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b px-5 backdrop-blur-xl motion-safe:transition-[left] motion-safe:duration-300 motion-safe:ease-in-out md:left-[var(--vh-sidebar-width)] md:px-8">
+            <Link
+               to="/"
+               className="text-brand flex items-center gap-2 text-xl font-bold md:hidden"
+            >
+               <TrendingUp size={18} strokeWidth={2.2} />
+               VestHub
+            </Link>
+
+            <div className="hidden min-w-0 items-center gap-4 md:flex">
+               <button
+                  type="button"
+                  aria-label={toggleLabel}
+                  title={toggleLabel}
+                  aria-expanded={!sidebarCollapsed}
+                  aria-controls="desktop-sidebar"
+                  onClick={onToggleSidebar}
+                  className="text-muted hover:bg-surface-raised hover:text-light grid size-9 shrink-0 place-items-center rounded-lg transition-colors"
+               >
+                  <SidebarToggleIcon size={18} aria-hidden="true" />
+               </button>
+               <span className="text-light/90 truncate text-sm font-medium">
+                  {pageTitle}
+               </span>
+            </div>
+
+            <Link
+               to="/account"
+               className="hover:bg-surface-raised/70 flex items-center gap-3 rounded-full py-1 pr-1 pl-2 transition-colors"
+               title="Account settings"
+               aria-label="Account settings"
+            >
+               <span className="text-muted hidden max-w-48 truncate text-xs sm:block">
+                  {user?.displayName || user?.email}
+               </span>
+
+               <span
+                  className="border-brand/25 bg-brand-soft text-brand flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xs font-bold"
+                  aria-hidden="true"
+               >
+                  {showPhoto ? (
+                     <img
+                        src={photoURL}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        onError={() => setFailedPhotoURL(photoURL)}
+                     />
+                  ) : (
+                     (user?.displayName || user?.email || "V")
+                        .slice(0, 2)
+                        .toUpperCase()
+                  )}
+               </span>
+            </Link>
+         </header>
+      </>
    );
 };
 

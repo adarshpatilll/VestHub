@@ -6,11 +6,7 @@ const parseNavDate = (value) => {
       return Number.isNaN(value.getTime())
          ? null
          : new Date(
-              Date.UTC(
-                 value.getFullYear(),
-                 value.getMonth(),
-                 value.getDate(),
-              ),
+              Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()),
            );
    }
 
@@ -36,8 +32,18 @@ const parseNavDate = (value) => {
    );
    if (amfiMatch) {
       const months = [
-         "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+         "Jan",
+         "Feb",
+         "Mar",
+         "Apr",
+         "May",
+         "Jun",
+         "Jul",
+         "Aug",
+         "Sep",
+         "Oct",
+         "Nov",
+         "Dec",
       ];
       const month = months.findIndex(
          (name) => name.toLowerCase() === amfiMatch[2].toLowerCase(),
@@ -52,11 +58,7 @@ const parseNavDate = (value) => {
    return Number.isNaN(parsed.getTime())
       ? null
       : new Date(
-           Date.UTC(
-              parsed.getFullYear(),
-              parsed.getMonth(),
-              parsed.getDate(),
-           ),
+           Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()),
         );
 };
 
@@ -114,7 +116,11 @@ export const attachPeriodNavHistory = async (funds = []) => {
 
       const today = new Date();
       const toDate = new Date(
-         Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+         Date.UTC(
+            today.getUTCFullYear(),
+            today.getUTCMonth(),
+            today.getUTCDate(),
+         ),
       );
       const fromDate = new Date(toDate);
       fromDate.setUTCDate(fromDate.getUTCDate() - HISTORY_DAYS);
@@ -126,7 +132,14 @@ export const attachPeriodNavHistory = async (funds = []) => {
             url.searchParams.set("from", toIsoDate(fromDate));
             url.searchParams.set("to", toIsoDate(toDate));
 
-            const response = await fetch(url);
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 5000);
+            let response;
+            try {
+               response = await fetch(url, { signal: controller.signal });
+            } finally {
+               clearTimeout(timer);
+            }
             if (!response.ok) {
                throw new Error(`History API returned ${response.status}`);
             }
@@ -200,7 +213,7 @@ export const getPeriodPerformance = (fund, period) => {
    const units = Number(fund.units);
 
    return {
-      percent: ((currentNav / referenceNavValue) - 1) * 100,
+      percent: (currentNav / referenceNavValue - 1) * 100,
       amount: Number.isFinite(units)
          ? (currentNav - referenceNavValue) * units
          : null,

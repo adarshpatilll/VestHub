@@ -6,7 +6,7 @@ import { toTitleCase } from "../lib/toTitleCase";
 import BackButtonOrLink from "../components/BackButtonOrLink";
 import { useFundsContext } from "../context/FundContext";
 import { motion } from "framer-motion";
-import CircularLoader from "../components/CircularLoader";
+import { RefreshCw } from "lucide-react";
 import { formatSchemeName } from "../lib/formatSchemeName";
 
 const AddFund = () => {
@@ -14,15 +14,17 @@ const AddFund = () => {
 
    const {
       add,
-      loading,
+      schemesDataLoading,
+      mutating,
       categories,
       schemesData: schemes,
+      retryFetchSchemesData,
       setIsFetchSchemesData,
    } = useFundsContext();
 
    useEffect(() => {
       setIsFetchSchemesData(true);
-   }, []);
+   }, [setIsFetchSchemesData]);
 
    const [fundDetails, setFundDetails] = useState({
       folioNumber: "",
@@ -53,7 +55,7 @@ const AddFund = () => {
          schemes.find((data) => data.amfiCode === fundDetails.amfiCode) ||
          null
       );
-   }, [fundDetails.schemeName]);
+   }, [fundDetails.schemeName, fundDetails.amfiCode, schemes]);
 
    // Set NAV details when matched fund is found
    useEffect(() => {
@@ -89,11 +91,22 @@ const AddFund = () => {
    }, [fundDetails.units, fundDetails.nav, fundDetails.investedAmount]);
 
    const handleAddFund = async () => {
-      const isAllFieldsFilled = Object.values(fundDetails).every(
-         (field) => field,
+      const requiredFields = [
+         "folioNumber",
+         "schemeName",
+         "category",
+         "investedAmount",
+         "units",
+         "nav",
+      ];
+      const hasMissing = requiredFields.some(
+         (key) =>
+            fundDetails[key] === "" ||
+            fundDetails[key] === null ||
+            fundDetails[key] === undefined,
       );
 
-      if (!isAllFieldsFilled) {
+      if (hasMissing) {
          toast.error("All fields are required");
          return;
       }
@@ -113,7 +126,9 @@ const AddFund = () => {
             amfiCode: fundDetails.amfiCode,
          }),
          {
-            loading: "Adding fund...",
+            loading: () => {
+               return "Adding fund...";
+            },
             success: () => {
                setFundDetails({
                   folioNumber: "",
@@ -145,14 +160,10 @@ const AddFund = () => {
       }));
    };
 
-   if (loading) {
-      return <CircularLoader label="Loading Schemes..." />;
-   }
-
    return (
-      <div className="bg-dark text-light mx-auto flex min-h-full max-w-5xl flex-col items-center px-2 py-2 md:items-start">
+      <div className="mx-auto max-w-5xl">
          <motion.div
-            className="bg-dark text-light w-full max-w-md space-y-8 rounded-2xl md:max-w-full md:space-y-16"
+            className="w-full space-y-6"
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.5, ease: "easeOut" }}
@@ -164,166 +175,198 @@ const AddFund = () => {
                animate={{ opacity: 1, y: 0 }}
                transition={{ delay: 0.2 }}
             >
-               <h2 className="text-lg font-semibold">Add Funds</h2>
+               <div>
+                  <p className="vh-label mb-2">PORTFOLIO / ADD</p>
+                  <h1 className="vh-heading">Add a fund</h1>
+                  <p className="vh-subtitle mt-2 text-sm">
+                     Enter your holding and we will calculate the rest.
+                  </p>
+               </div>
                <BackButtonOrLink isLink />
             </motion.div>
 
             {/* Form */}
             <motion.div
-               className="flex flex-col gap-4 md:grid md:grid-cols-2"
+               className="vh-panel space-y-6 p-5 sm:p-7"
                initial={{ opacity: 0 }}
                animate={{ opacity: 1 }}
-               transition={{ delay: 0.3, duration: 0.5 }}
+               transition={{ delay: 0.2, duration: 0.4 }}
             >
-               {/* Folio Number */}
-               <div className="flex flex-col">
-                  <label className="text-sm">Folio Number</label>
-                  <input
-                     type="text"
-                     value={fundDetails.folioNumber}
-                     name="folioNumber"
-                     onChange={handleChange}
-                     className="mt-1 rounded-lg border border-neutral-700 bg-neutral-800 p-3"
-                  />
+               <div className="grid gap-5 sm:grid-cols-2">
+                  {/* Folio Number */}
+                  <div className="flex flex-col">
+                     <label className="vh-label">Folio Number</label>
+                     <input
+                        type="text"
+                        placeholder="e.g. 12345678/90"
+                        value={fundDetails.folioNumber}
+                        name="folioNumber"
+                        onChange={handleChange}
+                        className="vh-input mt-2"
+                     />
+                  </div>
+
+                  {/* Scheme Name */}
+                  <div className="flex flex-col">
+                     <SearchSelect
+                        label="Scheme Name"
+                        value={formatSchemeName(fundDetails.schemeName)}
+                        autoFocus={false}
+                        defaultValue={
+                           schemesDataLoading
+                              ? "Loading schemes..."
+                              : schemes.length
+                                ? "Select scheme"
+                                : "No schemes loaded"
+                        }
+                        onChange={(val) =>
+                           setFundDetails((prev) => ({
+                              ...prev,
+                              schemeName: formatSchemeName(val.value),
+                              amfiCode: val.amfiCode,
+                           }))
+                        }
+                        forOnChangeReturnsObject={true}
+                        options={schemes.map((s) => ({
+                           label: formatSchemeName(s.schemeName),
+                           value: formatSchemeName(s.schemeName),
+                           amfiCode: s.amfiCode,
+                        }))}
+                     />
+                     {!schemesDataLoading && !schemes.length && (
+                        <button
+                           type="button"
+                           onClick={retryFetchSchemesData}
+                           className="text-brand mt-1.5 inline-flex items-center gap-1.5 self-start text-xs font-medium hover:underline"
+                        >
+                           <RefreshCw size={12} /> Retry loading schemes
+                        </button>
+                     )}
+                  </div>
+
+                  {/* Category */}
+                  <div className="flex flex-col">
+                     <SearchSelect
+                        label="Category"
+                        value={toTitleCase(fundDetails.category)}
+                        defaultValue="Select or create category"
+                        allowCreate={true}
+                        autoFocus={false}
+                        onChange={(val) =>
+                           setFundDetails((prev) => ({
+                              ...prev,
+                              category: val.toLowerCase(),
+                           }))
+                        }
+                        options={categories.map((c) => ({
+                           label: toTitleCase(c.name),
+                           value: c.name.toLowerCase(),
+                        }))}
+                     />
+                  </div>
+
+                  {/* Invested Amount */}
+                  <div className="flex flex-col">
+                     <label className="vh-label">Invested Amount (₹)</label>
+                     <input
+                        type="number"
+                        placeholder="e.g. 50000"
+                        value={fundDetails.investedAmount}
+                        name="investedAmount"
+                        onChange={handleChange}
+                        className="vh-input mt-2"
+                     />
+                  </div>
+
+                  {/* Units */}
+                  <div className="flex flex-col sm:col-span-2">
+                     <label className="vh-label">Units</label>
+                     <input
+                        type="number"
+                        placeholder="e.g. 412.50"
+                        value={fundDetails.units}
+                        name="units"
+                        onChange={handleChange}
+                        className="vh-input mt-2"
+                     />
+                  </div>
                </div>
 
-               {/* Scheme Name */}
-               <div className="flex flex-col">
-                  <SearchSelect
-                     label="Scheme Name"
-                     value={formatSchemeName(fundDetails.schemeName)}
-                     defaultValue="Select scheme"
-                     onChange={(val) =>
-                        setFundDetails((prev) => ({
-                           ...prev,
-                           schemeName: formatSchemeName(val.value),
-                           amfiCode: val.amfiCode,
-                        }))
-                     }
-                     forOnChangeReturnsObject={true}
-                     options={schemes.map((s) => ({
-                        label: formatSchemeName(s.schemeName),
-                        value: formatSchemeName(s.schemeName),
-                        amfiCode: s.amfiCode,
-                     }))}
-                  />
+               {/* Live Calculation Preview */}
+               <div className="border-line bg-dark/60 rounded-2xl border p-4 sm:p-5">
+                  <div className="mb-3 flex items-center justify-between">
+                     <p className="vh-label">Live valuation preview</p>
+                     {fundDetails.navDate && (
+                        <span className="text-muted text-xs">
+                           NAV as of {fundDetails.navDate}
+                        </span>
+                     )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                     <div>
+                        <p className="text-muted text-xs">Latest NAV</p>
+                        <p className="text-light mt-1 text-sm font-semibold tabular-nums">
+                           {loadingNav
+                              ? "Loading..."
+                              : fundDetails.nav
+                                ? `₹${fundDetails.nav}`
+                                : "—"}
+                        </p>
+                     </div>
+                     <div>
+                        <p className="text-muted text-xs">Current Value</p>
+                        <p className="text-light mt-1 text-sm font-semibold tabular-nums">
+                           {fundDetails.currentAmount !== ""
+                              ? `₹${Number(fundDetails.currentAmount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              : "—"}
+                        </p>
+                     </div>
+                     <div>
+                        <p className="text-muted text-xs">Profit / Loss</p>
+                        <p
+                           className={`mt-1 text-sm font-semibold tabular-nums ${
+                              fundDetails.pnl === ""
+                                 ? "text-muted"
+                                 : Number(fundDetails.pnl) >= 0
+                                   ? "vh-profit"
+                                   : "vh-loss"
+                           }`}
+                        >
+                           {fundDetails.pnl !== ""
+                              ? `${Number(fundDetails.pnl) >= 0 ? "+" : "−"}₹${Math.abs(Number(fundDetails.pnl)).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              : "—"}
+                        </p>
+                     </div>
+                     <div>
+                        <p className="text-muted text-xs">Returns</p>
+                        <p
+                           className={`mt-1 text-sm font-semibold tabular-nums ${
+                              fundDetails.returns === ""
+                                 ? "text-muted"
+                                 : Number(fundDetails.returns) >= 0
+                                   ? "vh-profit"
+                                   : "vh-loss"
+                           }`}
+                        >
+                           {fundDetails.returns !== ""
+                              ? `${Number(fundDetails.returns) > 0 ? "+" : ""}${fundDetails.returns}%`
+                              : "—"}
+                        </p>
+                     </div>
+                  </div>
                </div>
 
-               {/* Category */}
-               <div className="flex flex-col">
-                  <SearchSelect
-                     label="Category"
-                     value={toTitleCase(fundDetails.category)}
-                     defaultValue="Select category"
-                     allowCreate={true}
-                     autoFocus={false}
-                     onChange={(val) =>
-                        setFundDetails((prev) => ({
-                           ...prev,
-                           category: val.toLowerCase(),
-                        }))
-                     }
-                     options={categories.map((c) => ({
-                        label: toTitleCase(c.name),
-                        value: c.name.toLowerCase(),
-                     }))}
-                  />
-               </div>
-
-               {/* Invested Amount */}
-               <div className="flex flex-col">
-                  <label className="text-sm">Invested Amount</label>
-                  <input
-                     type="number"
-                     value={fundDetails.investedAmount}
-                     name="investedAmount"
-                     onChange={handleChange}
-                     className="mt-1 rounded-lg border border-neutral-700 bg-neutral-800 p-3"
-                  />
-               </div>
-
-               {/* Units */}
-               <div className="flex flex-col">
-                  <label className="text-sm">Units</label>
-                  <input
-                     type="number"
-                     value={fundDetails.units}
-                     name="units"
-                     onChange={handleChange}
-                     className="mt-1 rounded-lg border border-neutral-700 bg-neutral-800 p-3"
-                  />
-               </div>
-
-               {/* NAV */}
-               <div className="flex flex-col">
-                  <label className="text-sm">NAV</label>
-                  <input
-                     type="text"
-                     value={loadingNav ? "Loading..." : fundDetails.nav}
-                     readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
-                  />
-               </div>
-
-               {/* NAV Date */}
-               <div className="flex flex-col">
-                  <label className="text-sm">NAV Date</label>
-                  <input
-                     type="text"
-                     value={fundDetails.navDate}
-                     readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
-                  />
-               </div>
-
-               {/* Current Amount */}
-               <div className="flex flex-col">
-                  <label className="text-sm">Current Amount</label>
-                  <input
-                     type="text"
-                     value={fundDetails.currentAmount}
-                     readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
-                  />
-               </div>
-
-               {/* PnL */}
-               <div className="flex flex-col">
-                  <label className="text-sm">PnL</label>
-                  <input
-                     type="text"
-                     value={fundDetails.pnl}
-                     readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
-                  />
-               </div>
-
-               {/* Returns */}
-               <div className="flex flex-col">
-                  <label className="text-sm">Returns %</label>
-                  <input
-                     type="text"
-                     value={
-                        fundDetails.returns ? `${fundDetails.returns}%` : ""
-                     }
-                     readOnly
-                     className="mt-1 cursor-not-allowed rounded-lg border border-neutral-700 bg-neutral-800 p-3"
-                  />
+               <div className="flex justify-end">
+                  <button
+                     type="button"
+                     onClick={handleAddFund}
+                     disabled={mutating}
+                     className="vh-button w-full sm:w-auto sm:min-w-44"
+                  >
+                     {mutating ? "Adding..." : "Add Fund"}
+                  </button>
                </div>
             </motion.div>
-
-            <motion.button
-               onClick={handleAddFund}
-               disabled={loading}
-               className={`text-dark w-full rounded-lg bg-yellow-600 p-3 font-medium transition-colors hover:bg-yellow-700 md:max-w-sm ${
-                  loading ? "cursor-not-allowed bg-yellow-700" : ""
-               }`}
-               initial={{ opacity: 0, scale: 0.95 }}
-               animate={{ opacity: 1, scale: 1 }}
-               transition={{ delay: 0.5, duration: 0.3 }}
-            >
-               {loading ? "Adding..." : "Add Fund"}
-            </motion.button>
          </motion.div>
       </div>
    );

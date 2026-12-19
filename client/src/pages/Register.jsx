@@ -117,13 +117,13 @@ const Register = () => {
 
    return (
       <motion.div
-         className="flex min-h-screen items-center justify-center bg-neutral-950 p-4 transition-colors duration-300"
+         className="flex min-h-screen items-center justify-center bg-dark p-4 transition-colors duration-300"
          variants={containerVariants}
          initial="hidden"
          animate="visible"
       >
          <motion.div
-            className="bg-dark max-xs:max-w-xs w-full max-w-md overflow-hidden rounded-2xl border border-neutral-700 shadow-2xl sm:max-w-lg"
+            className="bg-surface max-xs:max-w-xs w-full max-w-md overflow-hidden rounded-2xl border border-line shadow-2xl sm:max-w-lg"
             variants={cardVariants}
             initial="hidden"
             animate="visible"
@@ -136,7 +136,7 @@ const Register = () => {
                <h1 className="text-light max-xs:text-xl text-3xl font-bold sm:text-4xl">
                   Create Account
                </h1>
-               <p className="text-light/60 max-xs:text-xs text-sm sm:text-base">
+               <p className="text-muted max-xs:text-xs text-sm sm:text-base">
                   Sign up to start managing your funds
                </p>
             </motion.div>
@@ -144,7 +144,7 @@ const Register = () => {
             {/* Google Register */}
             <div className="max-xs:gap-3 flex flex-col gap-5 px-6 sm:gap-6 sm:px-8">
                <motion.button
-                  className="text-light max-xs:text-sm flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 font-medium transition hover:bg-neutral-700"
+                  className="text-light max-xs:text-sm flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface-raised font-medium transition hover:bg-surface"
                   onClick={loginWithGoogle}
                >
                   <FcGoogle size={20} />
@@ -154,10 +154,10 @@ const Register = () => {
                {/* Divider */}
                <div className="relative">
                   <div className="absolute inset-0 flex items-center">
-                     <div className="w-full border-t border-neutral-700"></div>
+                     <div className="w-full border-t border-line"></div>
                   </div>
                   <div className="max-xs:text-[11px] relative flex justify-center text-xs uppercase">
-                     <span className="bg-dark text-light/30 px-2">
+                     <span className="bg-surface text-muted px-2">
                         or sign up with
                      </span>
                   </div>
@@ -189,10 +189,10 @@ const Register = () => {
                            placeholder="Enter your name"
                            value={name}
                            onChange={(e) => setName(e.target.value)}
-                           className={`text-light max-xs:text-sm placeholder-light/35 h-11 w-full rounded-lg border bg-neutral-800 pr-3 pl-10 focus:ring focus:ring-yellow-300 focus:outline-none ${
+                           className={`text-light max-xs:text-sm placeholder-muted h-11 w-full rounded-lg border bg-surface-raised pr-3 pl-10 focus:ring focus:ring-brand/30 focus:outline-none ${
                               errors.name
                                  ? "border-red-500 focus:ring-red-400"
-                                 : "border-neutral-700"
+                                 : "border-line"
                            }`}
                         />
                      </div>
@@ -203,7 +203,7 @@ const Register = () => {
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: -5 }}
                               transition={{ duration: 0.25 }}
-                              className="mt-1 text-xs text-red-400"
+                              className="mt-1 text-xs text-negative"
                            >
                               {errors.name}
                            </motion.p>
@@ -227,10 +227,10 @@ const Register = () => {
                            placeholder="Enter your email"
                            value={email}
                            onChange={(e) => setEmail(e.target.value)}
-                           className={`text-light max-xs:text-sm placeholder-light/35 h-11 w-full rounded-lg border bg-neutral-800 pr-3 pl-10 focus:ring focus:ring-yellow-300 focus:outline-none ${
+                           className={`text-light max-xs:text-sm placeholder-muted h-11 w-full rounded-lg border bg-surface-raised pr-3 pl-10 focus:ring focus:ring-brand/30 focus:outline-none ${
                               errors.email
                                  ? "border-red-500 focus:ring-red-400"
-                                 : "border-neutral-700"
+                                 : "border-line"
                            }`}
                         />
                      </div>
@@ -241,7 +241,7 @@ const Register = () => {
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: -5 }}
                               transition={{ duration: 0.25 }}
-                              className="mt-1 text-xs text-red-400"
+                              className="mt-1 text-xs text-negative"
                            >
                               {errors.email}
                            </motion.p>
@@ -265,15 +265,15 @@ const Register = () => {
                            placeholder="Enter your password"
                            value={password}
                            onChange={(e) => setPassword(e.target.value)}
-                           className={`text-light max-xs:text-sm placeholder-light/35 h-11 w-full rounded-lg border bg-neutral-800 pr-10 pl-10 focus:ring focus:ring-yellow-300 focus:outline-none ${
+                           className={`text-light max-xs:text-sm placeholder-muted h-11 w-full rounded-lg border bg-surface-raised pr-10 pl-10 focus:ring focus:ring-brand/30 focus:outline-none ${
                               errors.password
                                  ? "border-red-500 focus:ring-red-400"
-                                 : "border-neutral-700"
+                                 : "border-line"
                            }`}
                         />
                         <button
                            type="button"
-                           className="text-light/40 hover:text-light/60 absolute top-0 right-0 h-full px-3"
+                           className="text-light/40 hover:text-muted absolute top-0 right-0 h-full px-3"
                            onClick={() => setShowPassword(!showPassword)}
                         >
                            {showPassword ? (
@@ -290,7 +290,7 @@ const Register = () => {
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: -5 }}
                               transition={{ duration: 0.25 }}
-                              className="mt-1 text-xs text-red-400"
+                              className="mt-1 text-xs text-negative"
                            >
                               {errors.password}
                            </motion.p>
@@ -314,15 +314,15 @@ const Register = () => {
                            placeholder="Re-enter your password"
                            value={confirmPassword}
                            onChange={(e) => setConfirmPassword(e.target.value)}
-                           className={`text-light max-xs:text-sm placeholder-light/35 h-11 w-full rounded-lg border bg-neutral-800 pr-10 pl-10 focus:ring focus:ring-yellow-300 focus:outline-none ${
+                           className={`text-light max-xs:text-sm placeholder-muted h-11 w-full rounded-lg border bg-surface-raised pr-10 pl-10 focus:ring focus:ring-brand/30 focus:outline-none ${
                               errors.confirmPassword
                                  ? "border-red-500 focus:ring-red-400"
-                                 : "border-neutral-700"
+                                 : "border-line"
                            }`}
                         />
                         <button
                            type="button"
-                           className="text-light/40 hover:text-light/60 absolute top-0 right-0 h-full px-3"
+                           className="text-light/40 hover:text-muted absolute top-0 right-0 h-full px-3"
                            onClick={() =>
                               setShowConfirmPassword(!showConfirmPassword)
                            }
@@ -341,7 +341,7 @@ const Register = () => {
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: -5 }}
                               transition={{ duration: 0.25 }}
-                              className="mt-1 text-xs text-red-400"
+                              className="mt-1 text-xs text-negative"
                            >
                               {errors.confirmPassword}
                            </motion.p>
@@ -352,7 +352,7 @@ const Register = () => {
                   {/* Submit */}
                   <motion.button
                      type="submit"
-                     className="text-light max-xs:mt-1 max-xs:text-sm h-11 w-full rounded-lg bg-yellow-600 text-base font-medium shadow-md transition hover:bg-yellow-500 disabled:opacity-50"
+                     className="text-on-action max-xs:mt-1 max-xs:text-sm h-11 w-full rounded-lg bg-action text-base font-medium shadow-md transition hover:bg-action-hover disabled:opacity-50"
                      disabled={isLoading}
                   >
                      {isLoading ? "Creating account..." : "Sign up"}
@@ -361,11 +361,11 @@ const Register = () => {
             </div>
 
             {/* Footer */}
-            <div className="max-xs:text-xs p-6 text-center text-sm text-neutral-400 sm:p-8">
+            <div className="max-xs:text-xs p-6 text-center text-sm text-muted sm:p-8">
                Already have an account?{" "}
                <Link
                   to="/login"
-                  className="font-medium text-yellow-400 hover:text-yellow-300"
+                  className="font-medium text-brand hover:underline"
                >
                   Sign in
                </Link>

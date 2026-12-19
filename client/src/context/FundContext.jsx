@@ -39,6 +39,7 @@ export const FundsProvider = ({ children }) => {
    const [fundsLoading, setFundsLoading] = useState(true);
    const [schemesDataLoading, setSchemesDataLoading] = useState(false);
    const [categoriesLoading, setCategoriesLoading] = useState(false);
+   const [mutating, setMutating] = useState(false);
    const [loading, setLoading] = useState(true);
 
    const [error, setError] = useState(null);
@@ -53,12 +54,16 @@ export const FundsProvider = ({ children }) => {
       setFundsLoading(true);
       try {
          const data = await getFunds();
+         setFunds(data);
+         setFundsLoading(false);
 
          const userFunds = await updateUserFundsWithLatestNav(data, {
             saveToFirestore: true,
          });
+         setFunds(userFunds);
 
-         setFunds(await attachPeriodNavHistory(userFunds));
+         const withHistory = await attachPeriodNavHistory(userFunds);
+         setFunds(withHistory);
       } catch (err) {
          setError(err.message);
       } finally {
@@ -66,17 +71,17 @@ export const FundsProvider = ({ children }) => {
       }
    };
 
-   const fetchSchemeData = async () => {
+   const fetchSchemeData = useCallback(async () => {
       setSchemesDataLoading(true);
       try {
          const data = await fetchAllDataFromApi();
-         setSchemesData(data);
+         setSchemesData(Array.isArray(data) ? data : []);
       } catch (err) {
          setError(err.message);
       } finally {
          setSchemesDataLoading(false);
       }
-   };
+   }, []);
 
    const fetchCategories = async () => {
       setCategoriesLoading(true);
@@ -92,7 +97,6 @@ export const FundsProvider = ({ children }) => {
    };
 
    const fetchSharedFunds = async () => {
-      setLoading(true);
       try {
          const data = await updateSharedFundsWithLatestNav({
             saveToFirestore: true,
@@ -100,14 +104,12 @@ export const FundsProvider = ({ children }) => {
          setSharedFunds(data);
       } catch (err) {
          setError(err.message);
-      } finally {
-         setLoading(false);
       }
    };
 
    // --- Add fund ---
    const add = useCallback(async (fundData) => {
-      setFundsLoading(true);
+      setMutating(true);
       try {
          // Normalize category: lowercase + trim to avoid duplicates like "Equity" vs "equity "
          const normalizeCategory = fundData.category
@@ -157,27 +159,33 @@ export const FundsProvider = ({ children }) => {
          throw err;
       } finally {
          // Stop loading regardless of success or failure
-         setFundsLoading(false);
+         setMutating(false);
       }
    }, []);
 
    // --- Edit fund ---
    const edit = useCallback(
       async (fundId, updatedData) => {
-         setFundsLoading(true);
+         setMutating(true);
          try {
             const oldFund = funds.find((f) => f.id === fundId);
 
+            const { periodNavHistory, ...persistedData } = updatedData;
             await editFund(fundId, {
-               ...updatedData,
+               ...persistedData,
                updatedAt: serverTimestamp(),
             });
+
+            const schemeChanged = String(oldFund?.amfiCode ?? "") !== String(updatedData.amfiCode ?? "");
+            const history = schemeChanged
+               ? (await attachPeriodNavHistory([persistedData]))[0].periodNavHistory
+               : periodNavHistory;
 
             // set funds
             setFunds((prev) =>
                prev.map((f) =>
                   f.id === fundId
-                     ? { ...f, ...updatedData, updatedAt: new Date() }
+                     ? { ...f, ...persistedData, periodNavHistory: history, updatedAt: new Date() }
                      : f,
                ),
             );
@@ -211,7 +219,7 @@ export const FundsProvider = ({ children }) => {
             setError(err.message);
             throw err;
          } finally {
-            setFundsLoading(false);
+            setMutating(false);
          }
       },
       [funds],
@@ -220,7 +228,7 @@ export const FundsProvider = ({ children }) => {
    // --- Delete fund ---
    const remove = useCallback(
       async (fundId) => {
-         setFundsLoading(true);
+         setMutating(true);
          try {
             const fundIdCategory = funds.find((f) => f.id === fundId)?.category;
 
@@ -243,7 +251,7 @@ export const FundsProvider = ({ children }) => {
             setError(err.message);
             throw err;
          } finally {
-            setFundsLoading(false);
+            setMutating(false);
          }
       },
       [funds],
@@ -272,34 +280,40 @@ export const FundsProvider = ({ children }) => {
    useEffect(() => {
       if (user) {
          fetchFunds();
+      } else {
+         setFunds([]);
+         setCategories([]);
+         setSharedFunds({});
+         setFundsLoading(false);
+         setLoading(false);
       }
    }, [user]);
 
    // Fetch shared funds when isFetchSharedFunds is true (/shared-funds === true)
    useEffect(() => {
-      if (isFetchSharedFunds) {
+      if (isFetchSharedFunds && user) {
          fetchSharedFunds();
       }
-   }, [isFetchSharedFunds]);
+   }, [isFetchSharedFunds, user]);
 
    // Fetch categories when isFetchCategories is true (/funds === true)
    useEffect(() => {
-      if (isFetchCategories) {
+      if (isFetchCategories && user) {
          fetchCategories();
       }
-   }, [isFetchCategories]);
+   }, [isFetchCategories, user]);
 
    // Fetch schemes data when isFetchSchemesData is true (/add-fund === true)
    useEffect(() => {
-      if (isFetchSchemesData) {
+      if (isFetchSchemesData && user && schemesData.length === 0) {
          fetchSchemeData();
       }
-   }, [isFetchSchemesData]);
+   }, [isFetchSchemesData, user, schemesData.length, fetchSchemeData]);
 
-   // --- Set global loading ---
+   // --- Set global loading (tracks initial funds load only) ---
    useEffect(() => {
-      setLoading(fundsLoading || categoriesLoading || schemesDataLoading);
-   }, [fundsLoading, categoriesLoading, schemesDataLoading]);
+      setLoading(fundsLoading);
+   }, [fundsLoading]);
 
    return (
       <FundsContext.Provider
@@ -309,12 +323,16 @@ export const FundsProvider = ({ children }) => {
             schemesData,
             categories,
             loading,
+            fundsLoading,
             schemesDataLoading,
+            categoriesLoading,
+            mutating,
             error,
             add,
             edit,
             remove,
             refreshNav,
+            retryFetchSchemesData: fetchSchemeData,
             setIsFetchSharedFunds,
             setIsFetchCategories,
             setIsFetchSchemesData,

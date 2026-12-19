@@ -1,10 +1,10 @@
-import React from "react";
-
-const Skeleton = ({ className }) => {
+const Skeleton = ({ className = "" }) => {
    return (
       <div
-         className={`animate-pulse bg-gradient-to-r from-neutral-700 to-neutral-800 ${className}`}
-      ></div>
+         aria-hidden="true"
+         role="status"
+         className={`border-line/50 animate-pulse border bg-loading ${className}`}
+      />
    );
 };
 

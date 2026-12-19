@@ -7,21 +7,8 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// List all public routes
-const routes = [
-   "/",
-   "/login",
-   "/register",
-   "/funds",
-   "/funds/view-funds",
-   "/funds/edit-funds",
-   "/funds/add-fund",
-   "/funds/shared-funds",
-   "/funds/shared-funds/:senderId",
-   "/account",
-   "/reset-password",
-   "/new-password",
-];
+// Include only public entry routes intended for search.
+const routes = ["/", "/login", "/register"];
 
 // Base URL
 const BASE_URL = "https://vesthub.vercel.app";
@@ -31,7 +18,7 @@ async function generateSitemap() {
 
    routes.forEach((route) => {
       sitemapStream.write({
-         url: route.replace(":senderId", ""),
+         url: route,
          changefreq: "weekly",
          priority: 0.8,
       });

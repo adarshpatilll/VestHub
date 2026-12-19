@@ -1,307 +1,198 @@
 import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Search, Wand2 } from "lucide-react";
 import FundCard from "../components/FundCard";
+import Skeleton from "../components/Skeleton";
+import SmartViewWindow from "../components/SmartView";
 import { toTitleCase } from "../lib/toTitleCase";
-import BackButton from "../components/BackButtonOrLink";
-import { AnimatePresence, motion } from "framer-motion";
-import { Search, X } from "lucide-react";
-import { IoWallet } from "react-icons/io5";
 import { searchFilter } from "../lib/searchFilter";
 import { getSharedFundsBySenderId } from "../firebase/data";
-import { useLocation } from "react-router-dom";
-import CircularLoader from "./../components/CircularLoader";
-import SmartViewWindow from "../components/SmartView";
-import { useIOSPWA } from "../hooks/useIOSPWA";
 import { attachPeriodNavHistory } from "../lib/periodReturns";
+import { motion } from "framer-motion";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
+
+const savedSender = () => {
+   try {
+      const value = JSON.parse(localStorage.getItem("senderId") || "null");
+      return value
+         ? { id: atob(value.senderId), email: atob(value.senderEmail) }
+         : {};
+   } catch {
+      return {};
+   }
+};
 
 const SharedFunds = () => {
-   const location = useLocation();
-   const { senderId, senderEmail } = location.state || {};
-
+   const { state } = useLocation();
+   const backup = savedSender();
+   const senderId = state?.senderId || backup.id;
+   const senderEmail = state?.senderEmail || backup.email;
    const [funds, setFunds] = useState([]);
-   const [categories, setCategories] = useState([]);
    const [loading, setLoading] = useState(true);
-
-   const [isSmartViewWindowOpen, setIsSmartViewWindowOpen] = useState(false);
-   const [isSmartViewBallVisible, setIsSmartViewBallVisible] = useState(true);
-
    const [activeCategory, setActiveCategory] = useState(null);
    const [query, setQuery] = useState("");
-   const [showSearch, setShowSearch] = useState(false);
+   const [showSmartView, setShowSmartView] = useState(false);
 
-   const isIOSPWA = useIOSPWA();
+   const reduceMotion = usePrefersReducedMotion();
 
-   const backupData = localStorage.getItem("senderId");
-   const backupSenderId = atob(JSON.parse(backupData).senderId);
-   const backupSenderEmail = atob(JSON.parse(backupData).senderEmail);
-
-   // --- Fetch Funds from Firestore ---
    useEffect(() => {
-      const fetchFunds = async () => {
+      let cancelled = false;
+      const load = async () => {
          setLoading(true);
-
          if (!senderId) {
-            console.error("No senderId provided in location state.");
             setLoading(false);
             return;
          }
-
          try {
-            const fetched = await getSharedFundsBySenderId(
-               senderId || backupSenderId,
-            );
-
-            setFunds(await attachPeriodNavHistory(fetched));
-
-            // Build categories dynamically
-            const categoryMap = {};
-            fetched.forEach((f) => {
-               categoryMap[f.category] = (categoryMap[f.category] || 0) + 1;
-            });
-
-            setCategories(
-               Object.entries(categoryMap).map(([name, count]) => ({
-                  name,
-                  count,
-               })),
-            );
-         } catch (err) {
-            console.error("Error loading shared funds:", err);
+            const fetched = await getSharedFundsBySenderId(senderId);
+            if (!cancelled) {
+               setFunds(fetched);
+               setLoading(false);
+            }
+            const withHistory = await attachPeriodNavHistory(fetched);
+            if (!cancelled) setFunds(withHistory);
+         } catch (error) {
+            console.error("Error loading shared funds:", error);
+         } finally {
+            if (!cancelled) setLoading(false);
          }
-         setLoading(false);
       };
-
-      fetchFunds();
+      load();
+      return () => {
+         cancelled = true;
+      };
    }, [senderId]);
 
-   // --- Filter funds ---
-   let filteredFunds = activeCategory
+   const counts = funds.reduce((map, fund) => {
+      map.set(fund.category, (map.get(fund.category) || 0) + 1);
+      return map;
+   }, new Map());
+   const categoryFunds = activeCategory
       ? funds.filter((fund) => fund.category === activeCategory)
       : funds;
-
-   if (query) {
-      filteredFunds = searchFilter(filteredFunds, query);
-   }
+   const filteredFunds = query
+      ? searchFilter(categoryFunds, query)
+      : categoryFunds;
 
    return (
-      <motion.div
-         className="bg-dark text-light min-h-full px-2 py-2"
-         initial={{ opacity: 0 }}
-         animate={{ opacity: 1 }}
-         exit={{ opacity: 0 }}
-         transition={{ duration: 0.4 }}
-      >
-         <div className="mx-auto max-w-5xl">
-            <div className="pt-18">
-               {/* fixed Header + Search */}
-               <div className="bg-dark fixed top-14 right-0 left-0 z-30 flex flex-col gap-3 px-6 py-2 md:px-6">
-                  {/* Header */}
-                  <motion.div
-                     className="flex items-center justify-between"
-                     initial={{ opacity: 0, y: -10 }}
-                     animate={{ opacity: 1, y: 0 }}
-                     transition={{ duration: 0.3 }}
-                  >
-                     <h2 className="text-lg font-semibold">Shared Funds</h2>
-                     <BackButton isLink />
-                  </motion.div>
+      <div className="mx-auto max-w-7xl space-y-6">
+         <header className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+               <p className="vh-label mb-2">SHARED PORTFOLIO</p>
+               <h1 className="vh-heading">Shared funds</h1>
+               <p className="vh-subtitle mt-2">
+                  {senderEmail || "Funds shared with you"}
+               </p>
+            </div>
+            <Link to="/funds/shared-funds" className="vh-chip">
+               All senders
+            </Link>
+         </header>
 
-                  {/* Search / Category Toggle */}
-                  <div className="flex items-center justify-between gap-3">
-                     <AnimatePresence mode="wait" initial={false}>
-                        {!showSearch ? (
-                           // --- Default State: Show Categories + Search Icon ---
-                           <motion.div
-                              key="categories"
-                              initial={{ opacity: 0, y: 6 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: 6 }}
-                              transition={{ duration: 0.2 }}
-                              className="flex w-full items-center justify-between"
-                           >
-                              {/* Categories */}
-                              <motion.div
-                                 className="hide-scrollbar flex flex-1 gap-3 overflow-x-auto"
-                                 initial="hidden"
-                                 animate="visible"
-                                 variants={{
-                                    hidden: {},
-                                    visible: {
-                                       transition: { staggerChildren: 0.08 },
-                                    },
-                                 }}
-                              >
-                                 {/* All Category Button */}
-                                 {!loading && (
-                                    <motion.button
-                                       onClick={() => setActiveCategory(null)}
-                                       className={`flex items-center justify-center gap-2 rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors duration-200 ${
-                                          !activeCategory
-                                             ? "bg-light/25 text-light"
-                                             : "text-light bg-neutral-800 hover:bg-neutral-700"
-                                       }`}
-                                       variants={{
-                                          hidden: { opacity: 0 },
-                                          visible: { opacity: 1 },
-                                       }}
-                                       transition={{ duration: 0.25 }}
-                                    >
-                                       All{" "}
-                                       <span className="text-dark flex h-5 w-5 items-center justify-center rounded-full bg-yellow-300/85 text-xs font-bold">
-                                          {funds.length}
-                                       </span>
-                                    </motion.button>
-                                 )}
-
-                                 {/* Specific Category Buttons */}
-                                 {!loading &&
-                                    categories.map((cat) => (
-                                       <motion.button
-                                          key={cat.name}
-                                          onClick={() =>
-                                             setActiveCategory(cat.name)
-                                          }
-                                          className={`flex items-center justify-center gap-2 rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors duration-200 ${
-                                             activeCategory === cat.name
-                                                ? "bg-light/25 text-light"
-                                                : "text-light bg-neutral-800 hover:bg-neutral-700"
-                                          }`}
-                                          variants={{
-                                             hidden: { opacity: 0 },
-                                             visible: { opacity: 1 },
-                                          }}
-                                          transition={{ duration: 0.25 }}
-                                       >
-                                          {toTitleCase(cat.name)}
-                                          <span className="text-dark flex h-5 w-5 items-center justify-center rounded-full bg-yellow-300/85 text-xs font-bold">
-                                             {cat.count}
-                                          </span>
-                                       </motion.button>
-                                    ))}
-                              </motion.div>
-
-                              {/* Search Icon */}
-                              <motion.button
-                                 onClick={() => setShowSearch(true)}
-                                 className="text-light ml-3 rounded-md bg-neutral-800 p-2 hover:bg-neutral-700"
-                                 whileHover={{ scale: 1.08 }}
-                                 whileTap={{ scale: 0.95 }}
-                              >
-                                 <Search size={18} />
-                              </motion.button>
-                           </motion.div>
-                        ) : (
-                           // --- Expanded Search ---
-                           <motion.div
-                              key="search"
-                              initial={{ opacity: 0, y: -6 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -6 }}
-                              transition={{ duration: 0.2 }}
-                              className="flex w-full items-center gap-2"
-                           >
-                              <motion.input
-                                 type="text"
-                                 value={query}
-                                 onChange={(e) => {
-                                    setQuery(e.target.value);
-                                 }}
-                                 placeholder="Search fund..."
-                                 className="text-light h-8 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 text-sm placeholder-neutral-400 outline-none"
-                                 autoFocus
-                                 initial={{ opacity: 0 }}
-                                 animate={{ opacity: 1 }}
-                                 transition={{ duration: 0.3 }}
-                              />
-                              <motion.button
-                                 onClick={() => {
-                                    setShowSearch(false);
-                                    setQuery("");
-                                 }}
-                                 className="text-light rounded-md bg-neutral-800 p-2 hover:bg-neutral-700"
-                                 whileHover={{ scale: 1.08 }}
-                                 whileTap={{ scale: 0.95 }}
-                              >
-                                 <X size={18} />
-                              </motion.button>
-                           </motion.div>
-                        )}
-                     </AnimatePresence>
-                  </div>
-               </div>
-
-               {/* Fund Cards */}
-               <FundCard
-                  filteredFunds={filteredFunds}
-                  viewMode={true}
-                  onEdit={null}
+         <div className="vh-panel space-y-4 p-4 sm:p-5">
+            <div className="relative">
+               <Search
+                  size={18}
+                  className="text-vh-muted absolute top-1/2 left-3.5 -translate-y-1/2"
                />
+               <input
+                  aria-label="Search shared funds"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search shared funds"
+                  className="vh-input pl-11"
+               />
+            </div>
 
-               {/* Loading Spinner */}
-               {loading && <CircularLoader label="Loading Funds..." />}
+            <div className="hide-scrollbar flex gap-2 overflow-x-auto">
+               <button
+                  onClick={() => setActiveCategory(null)}
+                  className={`${activeCategory === null ? "vh-chip-active" : "vh-chip"} flex items-center gap-1 leading-none transition-colors`}
+               >
+                  All{" "}
+                  <span className="border-b-2 text-sm opacity-60">
+                     {funds.length}
+                  </span>
+               </button>
 
-               {/* No Funds Message */}
-               {!loading && filteredFunds.length === 0 && (
-                  <p className="mt-4 text-center text-sm text-neutral-400">
-                     {query
-                        ? `No funds found for "${query}".`
-                        : "No shared funds available in this category."}
-                  </p>
-               )}
-
-               {isSmartViewBallVisible && (
-                  <motion.div
-                     onClick={() => {
-                        setIsSmartViewWindowOpen(true);
-                        setIsSmartViewBallVisible(false);
-                     }}
-                     className={`text-dark fixed right-4 bottom-20 ${isIOSPWA ? "bottom-[6.5rem]" : "bottom-20"} cursor-pointer rounded-full bg-yellow-500 p-2.5 md:bottom-4`}
-                     animate={{
-                        boxShadow: [
-                           "0 0 3px rgba(250,204,21,0.8), 0 0 6px rgba(250,204,21,0.5)",
-                           "0 0 6px rgba(250,204,21,0.9), 0 0 10px rgba(250,204,21,0.6)",
-                           "0 0 3px rgba(250,204,21,0.8), 0 0 6px rgba(250,204,21,0.5)",
-                        ],
-                        scale: [1.0, 0.9, 1.0],
-                     }}
-                     transition={{
-                        duration: 2,
-                        repeat: Infinity,
-                        ease: "easeInOut",
-                     }}
+               {[...counts].map(([name, count]) => (
+                  <button
+                     key={name}
+                     onClick={() => setActiveCategory(name)}
+                     className={`${
+                        activeCategory === name ? "vh-chip-active" : "vh-chip"
+                     } flex items-center gap-1 leading-none transition-colors`}
                   >
-                     <motion.div
-                        animate={{
-                           filter: [
-                              "drop-shadow(0 0 2px rgba(250,204,21,0.7))",
-                              "drop-shadow(0 0 4px rgba(250,204,21,0.9))",
-                              "drop-shadow(0 0 2px rgba(250,204,21,0.7))",
-                           ],
-                        }}
-                        transition={{
-                           duration: 1.8,
-                           repeat: Infinity,
-                           ease: "easeInOut",
-                        }}
-                     >
-                        <IoWallet size={18} className="text-dark" />
-                     </motion.div>
-                  </motion.div>
-               )}
-
-               {isSmartViewWindowOpen && (
-                  <SmartViewWindow
-                     funds={funds}
-                     senderEmail={senderEmail || backupSenderEmail}
-                     onClose={() => {
-                        setIsSmartViewWindowOpen(false);
-                        setIsSmartViewBallVisible(true);
-                     }}
-                  />
-               )}
+                     {toTitleCase(name)}{" "}
+                     <span className="border-b-2 text-sm opacity-60">
+                        {count}
+                     </span>
+                  </button>
+               ))}
             </div>
          </div>
-      </motion.div>
+
+         {loading ? (
+            <div className="vh-fund-grid">
+               {[1, 2, 3].map((n) => (
+                  <Skeleton key={n} className="h-80 w-full rounded-2xl" />
+               ))}
+            </div>
+         ) : filteredFunds.length ? (
+            <FundCard filteredFunds={filteredFunds} />
+         ) : (
+            <div className="vh-panel py-16 text-center">
+               <p className="text-lg font-semibold">
+                  {senderId ? "No shared funds found" : "Choose a sender"}
+               </p>
+               <p className="text-vh-muted mt-2 text-sm">
+                  {senderId
+                     ? "Try another search or category."
+                     : "Open a shared portfolio from the senders list."}
+               </p>
+            </div>
+         )}
+
+         {!!funds.length && (
+            <motion.button
+               type="button"
+               onClick={() => setShowSmartView(true)}
+               aria-label="Open Smart View"
+               initial={
+                  reduceMotion ? false : { opacity: 0, y: 12, scale: 0.92 }
+               }
+               animate={{ opacity: 1, y: 0, scale: 1 }}
+               whileHover={reduceMotion ? undefined : { y: -3, scale: 1.04 }}
+               whileTap={reduceMotion ? undefined : { scale: 0.95 }}
+               transition={
+                  reduceMotion
+                     ? { duration: 0 }
+                     : { type: "spring", stiffness: 420, damping: 28 }
+               }
+               className="group from-action to-action-hover text-on-action focus-visible:outline-brand fixed right-5 bottom-24 z-30 inline-flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full border border-white/30 bg-linear-to-br p-2 shadow-lg shadow-black/20 focus-visible:outline-2 focus-visible:outline-offset-4 md:bottom-6 md:pr-4"
+            >
+               <span className="grid size-8 place-items-center rounded-full bg-black/8">
+                  <Wand2
+                     size={17}
+                     aria-hidden="true"
+                     className="motion-safe:transition-transform motion-safe:group-hover:-rotate-12"
+                  />
+               </span>
+
+               <span className="hidden text-sm font-semibold md:inline">
+                  Smart View
+               </span>
+            </motion.button>
+         )}
+
+         {showSmartView && (
+            <SmartViewWindow
+               funds={funds}
+               senderEmail={senderEmail}
+               onClose={() => setShowSmartView(false)}
+            />
+         )}
+      </div>
    );
 };
-
 export default SharedFunds;

@@ -1,257 +1,239 @@
-import { formatSchemeName } from "../lib/formatSchemeName";
-import { formatNumber } from "../lib/formatNumber";
-import { Pencil } from "lucide-react";
-import { RiDeleteBin6Line } from "react-icons/ri";
+import { useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useFundsContext } from "../context/FundContext";
-import React, { useState } from "react";
-import DeleteModal from "./DeleteModal";
-import { AnimatePresence, motion } from "framer-motion";
 import { getPeriodPerformance } from "../lib/periodReturns";
+import { useFundsContext } from "../context/FundContext";
+import DeleteModal from "./DeleteModal";
 
-// Formatter for period amount with Indian numbering system and two decimal places
-const periodAmountFormatter = new Intl.NumberFormat("en-IN", {
+const number = new Intl.NumberFormat("en-IN", {
    minimumFractionDigits: 2,
    maximumFractionDigits: 2,
 });
+const valid = (value) =>
+   value !== null &&
+   value !== undefined &&
+   value !== "" &&
+   Number.isFinite(Number(value));
+const money = (value) =>
+   valid(value) ? "₹" + number.format(Number(value)) : "—";
+const signedMoney = (value) =>
+   valid(value)
+      ? (Number(value) >= 0 ? "+" : "−") + money(Math.abs(Number(value)))
+      : "—";
+const percent = (value) =>
+   valid(value)
+      ? (Number(value) > 0 ? "+" : "") + Number(value).toFixed(2) + "%"
+      : "—";
+const tone = (value) =>
+   !valid(value) ? "text-muted" : Number(value) >= 0 ? "vh-profit" : "vh-loss";
 
 const FundCard = ({
-   filteredFunds, // Array of filtered fund objects to display
-   editMode, // Boolean indicating if edit mode is enabled
-   onEdit, // Function to handle edit action for a fund
-   editSwitch, // Boolean indicating if edit switch is enabled in account settings
-   setActiveCategory, // Function to set the active category (used after deletion)
+   filteredFunds = [],
+   editMode,
+   onEdit,
+   editSwitch,
+   setActiveCategory,
 }) => {
-   const { remove } = useFundsContext(); // Get the remove function from the context
-   const [showDeleteModal, setShowDeleteModal] = useState(false); // State to control the visibility of the delete modal
-   const [fundToDelete, setFundToDelete] = useState(null); // State to keep track of the fund selected for deletion
-
-   // Handle delete button click
-   const handleDeleteFund = (fund) => {
-      if (!editSwitch) {
-         toast.warning(
-            "Please enable edit mode in account settings to delete funds.",
-         );
-         return;
-      }
-      setFundToDelete(fund);
-      setShowDeleteModal(true);
-   };
-
-   // Confirm deletion of a fund
-   const confirmDelete = async (fund) => {
+   const { remove } = useFundsContext();
+   const [fundToDelete, setFundToDelete] = useState(null);
+   const [deleting, setDeleting] = useState(false);
+   const handleDelete = async (fund) => {
+      if (deleting) return;
+      setDeleting(true);
       try {
          await remove(fund.id);
-         setActiveCategory(null);
-         toast.success(`Deleted ${formatSchemeName(fund.schemeName)}.`);
-      } catch {
-         toast.error(`Failed to delete ${formatSchemeName(fund.schemeName)}.`);
-      } finally {
-         setShowDeleteModal(false);
+         setActiveCategory?.(null);
+         toast.success("Fund deleted.");
          setFundToDelete(null);
+      } catch {
+         toast.error("Could not delete this fund.");
+      } finally {
+         setDeleting(false);
       }
    };
-
    return (
       <>
-         <motion.div
-            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
-            initial="hidden"
-            animate="visible"
-            variants={{
-               hidden: {},
-               visible: {
-                  transition: { staggerChildren: 0.1 },
-               },
-            }}
-         >
-            <AnimatePresence>
-               {filteredFunds.map((fund) => {
-                  const isProfit = Number(fund.pnl) >= 0;
-                  const periodReturns = ["1D", "1W", "1M"].map((period) => ({
-                     period,
-                     performance: getPeriodPerformance(fund, period),
-                  }));
-
-                  return (
-                     <motion.div
-                        key={fund.id}
-                        className={`relative flex flex-col justify-between rounded-2xl border border-neutral-700/60 bg-neutral-900/80 p-4 shadow-lg backdrop-blur-xl transition-all duration-300 hover:border-yellow-500/60 hover:shadow-xl ${editMode ? "mb-3" : ""}`}
-                        variants={{
-                           hidden: { opacity: 0 },
-                           visible: { opacity: 1 },
-                        }}
-                        transition={{ duration: 0.3 }}
-                     >
-                        {/* Scheme Name */}
-                        <h3 className="mb-2 line-clamp-2 text-lg leading-snug font-semibold text-yellow-500">
-                           {formatSchemeName(fund.schemeName)}
-                        </h3>
-
-                        {/* Fund Details */}
-                        <div className="grid grid-cols-2 gap-2 text-sm">
-                           {Object.entries({
-                              Folio: fund.folioNumber,
-                              Invested: `₹ ${formatNumber(fund.investedAmount)}`,
-                              Units: formatNumber(fund.units),
-                              NAV: `₹ ${Number(fund.nav).toFixed(2)}`,
-                              Current: `₹ ${formatNumber(fund.currentAmount)}`,
-                              PnL: {
-                                 value: `₹ ${formatNumber(fund.pnl)}`,
-                                 className: isProfit
-                                    ? "text-emerald-400"
-                                    : "text-rose-400",
-                              },
-                              Returns: {
-                                 value: `${formatNumber(fund.returns)}%`,
-                                 className: isProfit
-                                    ? "text-emerald-400"
-                                    : "text-rose-400",
-                              },
-                              Date: fund.navDate,
-                           }).map(([label, data]) => (
-                              <React.Fragment key={label}>
-                                 <p className="text-gray-400">{label}:</p>
-                                 {typeof data === "object" ? (
-                                    <p
-                                       className={`font-medium ${data.className}`}
-                                    >
-                                       {data.value}
-                                    </p>
-                                 ) : (
-                                    <p className="text-light">{data}</p>
-                                 )}
-                              </React.Fragment>
-                           ))}
+         <div className="vh-fund-grid">
+            {filteredFunds.map((fund) => (
+               <article
+                  key={fund.id}
+                  className="vh-panel vh-fund-card hover:border-brand/35 transition-colors duration-200"
+               >
+                  <header>
+                     <span className="bg-brand/10 text-brand inline-block max-w-full rounded-lg px-2.5 py-1 text-xs font-medium [overflow-wrap:anywhere] capitalize">
+                        {fund.category || "Uncategorised"}
+                     </span>
+                     <h3 className="text-light mt-3 min-h-12 text-base leading-relaxed font-semibold [overflow-wrap:anywhere]">
+                        {fund.schemeName || "Unnamed fund"}
+                     </h3>
+                  </header>
+                  <div className="border-line bg-dark/60 my-4 rounded-xl border p-4">
+                     <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                           <p className="text-muted text-xs">Current value</p>
+                           <p className="mt-1 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] tabular-nums">
+                              {money(fund.currentAmount)}
+                           </p>
                         </div>
-
-                        {/* Compact period return strip */}
-                        <div className="mt-3 border-t border-neutral-800 pt-3">
-                           {/* Period Returns Header */}
-                           <div className="mb-1.5 flex items-center justify-between">
-                              <p className="text-[10px] font-semibold tracking-widest text-neutral-400 uppercase">
-                                 Period returns
-                              </p>
-                              <span className="text-[10px] text-neutral-400">
-                                 NAV change
-                              </span>
-                           </div>
-                           {/* Period Returns Grid */}
-                           <div className="grid grid-cols-3 gap-2">
-                              {periodReturns.map(({ period, performance }) => {
-                                 const positive =
-                                    performance && performance.percent >= 0;
-                                 const colorClass = !performance
-                                    ? "text-neutral-500"
-                                    : positive
-                                      ? "text-emerald-400"
-                                      : "text-rose-400";
-
-                                 return (
-                                    <div
-                                       key={period}
-                                       title={
-                                          performance
-                                             ? `Compared with NAV on ${performance.referenceDate}. Amount uses current units.`
-                                             : "Historical NAV is unavailable for this period."
-                                       }
-                                       className="min-w-0 rounded-xl border border-neutral-800/90 bg-neutral-950/60 px-2.5 py-2"
-                                    >
-                                       <p className="text-[10px] font-medium text-neutral-400">
-                                          {period}
-                                       </p>
-                                       {performance ? (  
-                                          <>
-                                             <p
-                                                className={`mt-0.5 truncate text-sm leading-tight font-semibold ${colorClass}`}
-                                             >
-                                                {performance.percent > 0
-                                                   ? "+"
-                                                   : ""}
-                                                {performance.percent.toFixed(2)}
-                                                %
-                                             </p>
-                                             {performance.amount !== null && (
-                                                <p
-                                                   className={`mt-0.5 truncate text-[10px] leading-tight ${colorClass}`}
-                                                >
-                                                   {performance.amount >= 0
-                                                      ? "+"
-                                                      : "-"}
-                                                   ₹
-                                                   {periodAmountFormatter.format(
-                                                      Math.abs(
-                                                         performance.amount,
-                                                      ),
-                                                   )}
-                                                </p>
-                                             )}
-                                          </>
-                                       ) : (
-                                          <p className="mt-0.5 text-sm leading-tight text-neutral-400">
-                                             —
-                                          </p>
-                                       )}
-                                    </div>
-                                 );
-                              })}
-                           </div>
-                        </div>
-
-                        {/* Floating Edit/Delete Buttons */}
-                        {editMode && (
-                           <div className="absolute -bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2">
-                              <button
-                                 onClick={() => {
-                                    if (!editSwitch) {
-                                       toast.warning(
-                                          "Please enable edit mode in account settings to edit funds.",
-                                       );
-                                       return;
-                                    }
-                                    return onEdit?.(fund);
-                                 }}
-                                 className="group flex items-center gap-1 rounded-md bg-blue-600/80 px-3 py-1 text-xs font-medium text-white shadow-md backdrop-blur-sm transition-all duration-300 hover:bg-blue-500 hover:shadow-blue-400/50"
-                              >
-                                 <Pencil
-                                    size={14}
-                                    className="transition-transform group-hover:rotate-12"
-                                 />
-                                 Edit
-                              </button>
-
-                              {/* Delete Button (opens modal) */}
-                              <button
-                                 onClick={() => handleDeleteFund(fund)}
-                                 className="group flex items-center gap-1 rounded-md bg-red-600/80 px-3 py-1 text-xs font-medium text-white shadow-md backdrop-blur-sm transition-all duration-300 hover:bg-red-500 hover:shadow-red-400/50"
-                              >
-                                 <RiDeleteBin6Line
-                                    size={14}
-                                    className="transition-transform group-hover:scale-110"
-                                 />
-                                 Delete
-                              </button>
-                           </div>
+                        {valid(fund.returns) && (
+                           <span
+                              className={
+                                 "shrink-0 rounded-lg px-2 py-1 text-xs font-semibold tabular-nums " +
+                                 (Number(fund.returns) >= 0
+                                    ? "bg-positive/12 text-positive"
+                                    : "bg-negative/12 text-negative")
+                              }
+                           >
+                              {percent(fund.returns)}
+                           </span>
                         )}
-                     </motion.div>
-                  );
-               })}
-            </AnimatePresence>
-         </motion.div>
+                     </div>
+                     <p className="text-muted mt-2 text-xs">
+                        Overall return on investment
+                     </p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-4 text-sm">
+                     <div className="min-w-0">
+                        <dt className="text-muted text-xs">Invested</dt>
+                        <dd className="mt-1 font-medium [overflow-wrap:anywhere] tabular-nums">
+                           {money(fund.investedAmount)}
+                        </dd>
+                     </div>
+                     <div className="min-w-0">
+                        <dt className="text-muted text-xs">Profit / loss</dt>
+                        <dd
+                           className={
+                              "mt-1 font-medium [overflow-wrap:anywhere] tabular-nums " +
+                              tone(fund.pnl)
+                           }
+                        >
+                           {signedMoney(fund.pnl)}
+                        </dd>
+                     </div>
+                  </dl>
+                  <div className="border-line mt-5 border-t pt-4">
+                     <div className="text-muted mb-2 flex justify-between gap-2 text-xs">
+                        <span>Period</span>
+                        <span>Return · Amount</span>
+                     </div>
+                     <div className="divide-line/50 divide-y">
+                        {[
+                           ["1D", "1 day"],
+                           ["1W", "1 week"],
+                           ["1M", "1 month"],
+                        ].map(([period, label]) => {
+                           const result = getPeriodPerformance(fund, period);
+                           return (
+                              <div
+                                 key={period}
+                                 className="vh-period-row"
+                                 title={
+                                    result
+                                       ? "Compared with NAV on " +
+                                         result.referenceDate
+                                       : "Historical NAV unavailable"
+                                 }
+                              >
+                                 <span className="text-muted text-sm">
+                                    {label}
+                                 </span>
+                                 <span
+                                    className={
+                                       "text-right text-sm font-semibold tabular-nums " +
+                                       tone(result?.percent)
+                                    }
+                                 >
+                                    {percent(result?.percent)}
+                                 </span>
+                                 <span
+                                    className={
+                                       "text-right text-sm [overflow-wrap:anywhere] tabular-nums " +
+                                       tone(result?.amount)
+                                    }
+                                 >
+                                    {signedMoney(result?.amount)}
+                                 </span>
+                              </div>
+                           );
+                        })}
+                     </div>
+                     <p className="text-muted mt-2 text-[11px] leading-relaxed">
+                        NAV change using current units. — means unavailable.
+                     </p>
+                  </div>
+                  <dl className="border-line mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 text-sm">
+                     <div className="min-w-0">
+                        <dt className="text-muted text-xs">Folio</dt>
+                        <dd className="mt-1 [overflow-wrap:anywhere]">
+                           {fund.folioNumber || "—"}
+                        </dd>
+                     </div>
+                     <div className="min-w-0">
+                        <dt className="text-muted text-xs">Units</dt>
+                        <dd className="mt-1 [overflow-wrap:anywhere] tabular-nums">
+                           {valid(fund.units)
+                              ? Number(fund.units).toLocaleString("en-IN", {
+                                   maximumFractionDigits: 4,
+                                })
+                              : "—"}
+                        </dd>
+                     </div>
+                     <div className="min-w-0">
+                        <dt className="text-muted text-xs">Latest NAV</dt>
+                        <dd className="mt-1 [overflow-wrap:anywhere] tabular-nums">
+                           {money(fund.nav)}
+                        </dd>
+                     </div>
+                     <div className="min-w-0">
+                        <dt className="text-muted text-xs">NAV date</dt>
+                        <dd className="mt-1 [overflow-wrap:anywhere]">
+                           {fund.navDate || "—"}
+                        </dd>
+                     </div>
+                  </dl>
+                  {editMode && (
+                     <div className="mt-auto flex gap-2 pt-5">
+                        <button
+                           type="button"
+                           className="vh-chip hover:border-brand/40 hover:text-light flex flex-1 items-center justify-center gap-2 transition-colors"
+                           onClick={() =>
+                              editSwitch
+                                 ? onEdit?.(fund)
+                                 : toast.warning(
+                                      "Enable edit mode in account settings.",
+                                   )
+                           }
+                        >
+                           <Pencil size={14} /> Edit
+                        </button>
+                        <button
+                           type="button"
+                           className="vh-chip text-vh-red flex flex-1 items-center justify-center gap-2 border-rose-500/25 bg-rose-500/10 transition-colors hover:bg-rose-500/20"
+                           onClick={() =>
+                              editSwitch
+                                 ? setFundToDelete(fund)
+                                 : toast.warning(
+                                      "Enable edit mode in account settings.",
+                                   )
+                           }
+                        >
+                           <Trash2 size={14} /> Delete
+                        </button>
+                     </div>
+                  )}
+               </article>
+            ))}
+         </div>
 
-         {/* Delete Modal */}
-         {showDeleteModal && (
+         {fundToDelete && (
             <DeleteModal
                fund={fundToDelete}
-               onCancel={() => {
-                  setShowDeleteModal(false);
-                  setFundToDelete(null);
-               }}
-               onConfirm={confirmDelete}
+               deleting={deleting}
+               onCancel={() => !deleting && setFundToDelete(null)}
+               onConfirm={handleDelete}
             />
          )}
       </>
    );
 };
-
 export default FundCard;

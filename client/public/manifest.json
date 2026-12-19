@@ -2,10 +2,12 @@
    "name": "VestHub",
    "short_name": "VestHub",
    "description": "Manage your mutual funds",
+   "id": "/",
    "start_url": "/",
+   "scope": "/",
    "display": "standalone",
-   "background_color": "#181818",
-   "theme_color": "#F0B100",
+   "background_color": "#0b1016",
+   "theme_color": "#0b1016",
    "orientation": "portrait",
    "icons": [
       {

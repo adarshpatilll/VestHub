@@ -1,10 +1,13 @@
 import ResponsiveToaster from "./components/ResponsiveToaster";
+import StartupGate from "./components/StartupGate";
+import { useAuthContext } from "./context/AuthContext";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./routes/router.config";
 import useAntiInspect from "./hooks/useAntiInspect";
 
 const App = () => {
    useAntiInspect();
+   const { loading } = useAuthContext();
 
    return (
       <>
@@ -12,7 +15,9 @@ const App = () => {
          <ResponsiveToaster />
 
          {/* Router setup */}
-         <RouterProvider router={router} />
+         <StartupGate loading={loading}>
+            <RouterProvider router={router} />
+         </StartupGate>
       </>
    );
 };

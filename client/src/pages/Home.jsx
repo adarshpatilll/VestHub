@@ -1,212 +1,323 @@
-import React from "react";
+import { Link } from "react-router-dom";
 import {
-   PiggyBank,
+   WalletCards,
    TrendingUp,
-   Wallet,
-   Percent,
-   Briefcase,
+   Layers3,
+   ChevronRight,
 } from "lucide-react";
-import { motion, useSpring, useTransform, useMotionValue } from "framer-motion";
-import { formatNumber } from "./../lib/formatNumber";
-import CircularLoader from "./../components/CircularLoader";
 import { useFundsContext } from "../context/FundContext";
 import { useAuthContext } from "../context/AuthContext";
+
+import FundCard from "../components/FundCard";
+import { getAllocation } from "../lib/allocation";
+import { getPeriodPerformance } from "../lib/periodReturns";
 import Skeleton from "../components/Skeleton";
+
+const money = (value) =>
+   "₹ " +
+   new Intl.NumberFormat("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+   }).format(Number(value) || 0);
 
 const Home = () => {
    const { funds = [], loading } = useFundsContext();
    const { user } = useAuthContext();
 
-   // --- Aggregate calculations ---
+   const specialUser =
+      user?.email === import.meta.env.VITE_USER_EMAIL_FOR_DATA_MANIPULATION;
 
-   let totals;
-
-   if (user?.email === import.meta.env.VITE_USER_EMAIL_FOR_DATA_MANIPULATION) {
-      totals = funds.reduce(
-         (acc, fund) => {
-            acc.invested += Number(fund.investedAmount) || 0;
-            acc.count += 1;
-
-            // Exclude pnl & current only if category is "el & insurance (2022)"
-            if (fund.category !== "el & insurance (2022)") {
-               acc.current += Number(fund.currentAmount) || 0;
-            }
-
-            return acc;
-         },
-         { invested: 0, current: 0, count: 0 },
-      );
-   } else {
-      totals = funds.reduce(
-         (acc, fund) => {
-            acc.invested += Number(fund.investedAmount) || 0;
-            acc.current += Number(fund.currentAmount) || 0;
-            acc.count += 1;
-            return acc;
-         },
-         { invested: 0, current: 0, count: 0 },
-      );
-   }
-
-   totals.pnl = totals.current - totals.invested;
-
-   const overallReturns =
-      totals.invested > 0
-         ? (
-              ((totals.current - totals.invested) / totals.invested) *
-              100
-           ).toFixed(2)
-         : 0;
-
-   const data = [
-      {
-         label: "Total Invested",
-         value: totals.invested,
-         format: (v) => `₹ ${formatNumber(v, 2)}`,
-         accent: "border-sky-500",
-         icon: PiggyBank,
-         pulseColor: "bg-sky-500/10",
+   const totals = funds.reduce(
+      (result, fund) => {
+         result.invested += Number(fund.investedAmount) || 0;
+         if (!specialUser || fund.category !== "el & insurance (2022)") {
+            result.current += Number(fund.currentAmount) || 0;
+         }
+         return result;
       },
-      {
-         label: "Current Value",
-         value: totals.current,
-         format: (v) => `₹ ${formatNumber(v, 2)}`,
-         accent: "border-indigo-500",
-         icon: Wallet,
-         pulseColor: "bg-indigo-500/10",
+      { invested: 0, current: 0 },
+   );
+   const pnl = totals.current - totals.invested;
+   const returns = totals.invested > 0 ? (pnl / totals.invested) * 100 : 0;
+
+   // Aggregate 1-day change across funds with available history
+   const dayStats = funds.reduce(
+      (acc, fund) => {
+         const perf = getPeriodPerformance(fund, "1D");
+         if (perf && Number.isFinite(perf.amount)) {
+            acc.amount += perf.amount;
+            acc.hasData = true;
+         }
+         return acc;
       },
+      { amount: 0, hasData: false },
+   );
+
+   const categories = getAllocation(funds);
+
+   const topFunds = [...funds]
+      .sort(
+         (a, b) =>
+            (Number(b.currentAmount) || 0) - (Number(a.currentAmount) || 0),
+      )
+      .slice(0, 3);
+
+   const stats = [
+      { label: "Invested", value: money(totals.invested), icon: WalletCards },
       {
-         label: "PnL",
-         value: totals.pnl,
-         format: (v) => `₹ ${formatNumber(v, 2)}`,
-         accent:
-            totals.pnl >= 0
-               ? "border-emerald-500 text-emerald-400"
-               : "border-red-500 text-red-400",
+         label: "Profit / loss",
+         value: (pnl >= 0 ? "+" : "-") + money(Math.abs(pnl)),
          icon: TrendingUp,
-         pulseColor: totals.pnl >= 0 ? "bg-emerald-500/10" : "bg-red-500/10",
-         textColor: totals.pnl >= 0 ? "text-emerald-400" : "text-red-400",
+         tone: pnl >= 0 ? "vh-profit" : "vh-loss",
       },
       {
-         label: "Overall Returns",
-         value: Number(overallReturns),
-         format: (v) => `${v.toFixed(2)}%`,
-         accent: "border-amber-500",
-         icon: Percent,
-         pulseColor: "bg-amber-500/10",
-      },
-      {
-         label: "Schemes",
-         value: totals.count,
-         format: (v) => v,
-         accent: "border-slate-500",
-         icon: Briefcase,
-         pulseColor: "bg-slate-500/10",
+         label: "Funds tracked",
+         value: funds.length + (funds.length === 1 ? " scheme" : " schemes"),
+         icon: Layers3,
       },
    ];
 
-   // ✅ Variants for staggering
-   const container = {
-      hidden: { opacity: 0 },
-      show: {
-         opacity: 1,
-         transition: {
-            staggerChildren: 0.25, // delay between each card
-         },
-      },
-   };
-
-   const item = {
-      hidden: { opacity: 0, y: 20 },
-      show: { opacity: 1, y: 0, transition: { duration: 0.5 } },
-   };
+   const colors = [
+      "var(--vh-chart-1)",
+      "var(--vh-chart-2)",
+      "var(--vh-chart-3)",
+      "var(--vh-chart-4)",
+      "var(--vh-chart-5)",
+      "var(--vh-chart-6)",
+   ];
 
    return (
-      <div className="space-y-10">
-         {/* Title */}
-         <motion.h2
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="text-xl font-semibold text-neutral-100 sm:text-2xl"
-         >
-            Portfolio Overview
-         </motion.h2>
+      <div className="space-y-7">
+         {/* Header */}
+         <div className="flex flex-wrap items-start justify-between gap-4">
+            {/* Hero Details */}
+            <div>
+               <p className="vh-label mb-2">Portfolio overview</p>
+               <h1 className="vh-heading text-2xl sm:text-3xl">
+                  Your portfolio, at a glance
+               </h1>
+               <p className="vh-subtitle mt-1 text-sm">
+                  Track every investment with clarity.
+               </p>
+            </div>
 
-         {/* Portfolio Summary */}
-         <motion.div
-            variants={container}
-            initial="hidden"
-            animate="show"
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
-         >
-            {data.map((itemData, index) => (
-               <SummaryCard
-                  loading={loading}
-                  key={index}
-                  variants={item}
-                  {...itemData}
-               />
+            {/* Refresh Button */}
+            {/* <div className="flex items-center gap-2.5">
+               {funds.length > 0 && (
+                  <button
+                     type="button"
+                     onClick={handleRefresh}
+                     disabled={refreshing || loading}
+                     className="vh-chip hover:border-brand/40 hover:text-light inline-flex items-center gap-2 px-3.5 py-2.5 text-sm transition-colors disabled:opacity-50"
+                     title="Refresh latest NAVs"
+                  >
+                     <RefreshCw
+                        size={15}
+                        className={refreshing ? "text-brand animate-spin" : ""}
+                     />
+                     <span className="hidden sm:inline">
+                        {refreshing ? "Syncing..." : "Sync NAV"}
+                     </span>
+                  </button>
+               )}
+               <Link
+                  to="/funds/add-fund"
+                  className="vh-button hidden px-4 py-2.5 text-sm sm:inline-flex"
+               >
+                  <CirclePlus size={17} /> Add fund
+               </Link>
+            </div> */}
+         </div>
+
+         {/* Portfolio Stats */}
+         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(270px,1fr)]">
+            {/* Current Portfolio Value */}
+            <section className="vh-panel relative flex flex-col justify-between overflow-hidden p-6 sm:p-8">
+               {/* Background shape */}
+               <div className="bg-brand/8 pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full blur-3xl" />
+
+               {/* Portfolio value summary */}
+               <div>
+                  <p className="vh-label">Current portfolio value</p>
+                  <div className="mt-4">
+                     {loading ? (
+                        <Skeleton className="h-12 w-64 rounded-lg" />
+                     ) : (
+                        <p className="vh-heading text-3xl break-words tabular-nums sm:text-5xl">
+                           {money(totals.current)}
+                        </p>
+                     )}
+                  </div>
+                  <div className="mt-5 flex flex-wrap items-center gap-2.5 text-sm">
+                     <span
+                        className={
+                           "rounded-xl px-3 py-1.5 font-semibold tabular-nums " +
+                           (pnl >= 0
+                              ? "bg-positive/12 text-positive"
+                              : "bg-negative/12 text-negative")
+                        }
+                     >
+                        {pnl >= 0 ? "+" : "-"}
+                        {money(Math.abs(pnl))}
+                     </span>
+                     <span
+                        className={
+                           "font-medium tabular-nums " +
+                           (pnl >= 0 ? "vh-profit" : "vh-loss")
+                        }
+                     >
+                        {returns >= 0 ? "+" : ""}
+                        {returns.toFixed(2)}% overall
+                     </span>
+
+                     {/* Day Stats */}
+                     {dayStats.hasData && !loading && (
+                        <span className="border-line bg-surface-raised/80 text-muted rounded-xl border px-3 py-1.5 text-xs tabular-nums">
+                           1D:{" "}
+                           <span
+                              className={
+                                 dayStats.amount >= 0
+                                    ? "vh-profit font-semibold"
+                                    : "vh-loss font-semibold"
+                              }
+                           >
+                              {dayStats.amount >= 0 ? "+" : "-"}
+                              {money(Math.abs(dayStats.amount))}
+                           </span>
+                        </span>
+                     )}
+                  </div>
+               </div>
+               <p className="text-muted mt-7 text-xs">
+                  Based on the latest available NAV for each fund
+               </p>
+            </section>
+
+            {/* Allocation */}
+            <section className="vh-panel p-6">
+               <h2 className="text-lg font-semibold">Allocation</h2>
+               <p className="text-muted mt-1 text-xs">
+                  All categories · by current value
+               </p>
+               {categories.length > 0 && (
+                  <div className="bg-surface-raised mt-4 flex h-2.5 w-full overflow-hidden rounded-full">
+                     {categories.map(({ name, share }, index) => (
+                        <div
+                           key={name}
+                           title={`${name}: ${share.toFixed(1)}%`}
+                           style={{
+                              width: `${Math.max(0, share)}%`,
+                              backgroundColor: colors[index % colors.length],
+                           }}
+                           className="h-full transition-all duration-300 first:rounded-l-full last:rounded-r-full"
+                        />
+                     ))}
+                  </div>
+               )}
+               <div className="mt-5 space-y-4">
+                  {categories.length ? (
+                     categories.map(({ name, value, share }, index) => {
+                        return (
+                           <div key={name}>
+                              <div className="mb-1.5 flex justify-between gap-2 text-xs">
+                                 <span className="text-light flex min-w-0 items-center gap-2 break-words capitalize">
+                                    <span
+                                       className="h-2 w-2 shrink-0 rounded-full"
+                                       style={{
+                                          backgroundColor:
+                                             colors[index % colors.length],
+                                       }}
+                                    />
+                                    {name}
+                                 </span>
+                                 <span className="shrink-0 font-medium tabular-nums">
+                                    {share.toFixed(1)}%
+                                 </span>
+                              </div>
+                              <p className="text-muted mb-2 pl-4 text-xs tabular-nums">
+                                 {money(value)}
+                              </p>
+                              <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
+                                 <div
+                                    className="h-full rounded-full transition-all duration-300"
+                                    style={{
+                                       width: Math.min(100, share) + "%",
+                                       backgroundColor:
+                                          colors[index % colors.length],
+                                    }}
+                                 />
+                              </div>
+                           </div>
+                        );
+                     })
+                  ) : (
+                     <p className="text-muted text-sm">
+                        Add a fund to see your allocation.
+                     </p>
+                  )}
+               </div>
+            </section>
+         </div>
+
+         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {stats.map(({ label, value, icon: Icon, tone }) => (
+               <div
+                  key={label}
+                  className="vh-panel hover:border-line/80 flex min-h-28 flex-col justify-between p-5 transition-colors"
+               >
+                  <div className="flex items-center justify-between">
+                     <p className="text-muted text-xs">{label}</p>
+                     <Icon size={18} className="text-muted" />
+                  </div>
+                  {loading ? (
+                     <Skeleton className="h-7 w-40 rounded" />
+                  ) : (
+                     <p
+                        className={
+                           "mt-3 text-xl font-bold break-words tabular-nums " +
+                           (tone || "")
+                        }
+                     >
+                        {value}
+                     </p>
+                  )}
+               </div>
             ))}
-         </motion.div>
+         </div>
+
+         <section>
+            <div className="mb-4 flex items-center justify-between">
+               <div>
+                  <h2 className="vh-heading text-xl">Your funds</h2>
+                  <p className="text-muted mt-1 text-xs">
+                     Your largest holdings by current value
+                  </p>
+               </div>
+               <Link
+                  to="/funds/view-funds"
+                  className="text-brand flex items-center gap-1 text-xs leading-none font-medium transition-colors hover:underline"
+               >
+                  View all
+                  <ChevronRight size={15} />
+               </Link>
+            </div>
+
+            {loading ? (
+               <Skeleton className="h-64 w-full rounded-2xl" />
+            ) : topFunds.length ? (
+               <FundCard filteredFunds={topFunds} />
+            ) : (
+               <div className="vh-panel flex flex-col items-center gap-3 px-5 py-10 text-center">
+                  <p className="text-muted text-sm">
+                     Your portfolio is ready for its first fund.
+                  </p>
+                  <Link to="/funds/add-fund" className="vh-button text-sm">
+                     Add your first fund
+                  </Link>
+               </div>
+            )}
+         </section>
       </div>
    );
 };
-
-// ✅ Animated number hook
-const AnimatedNumber = ({ value, format }) => {
-   const motionValue = useMotionValue(0);
-   const springValue = useSpring(motionValue, { duration: 1.5 });
-   const rounded = useTransform(springValue, (latest) => format(latest));
-
-   React.useEffect(() => {
-      motionValue.set(value);
-   }, [value]);
-
-   return <motion.span className="tracking-wide">{rounded}</motion.span>;
-};
-
-// ✅ Updated SummaryCard with animation support
-const SummaryCard = ({
-   label,
-   value,
-   format,
-   accent,
-   icon: Icon,
-   pulseColor,
-   textColor,
-   variants,
-   loading,
-}) => {
-   return (
-      <motion.div
-         variants={variants}
-         whileHover={{ scale: 1.04 }}
-         whileTap={{ scale: 0.98 }}
-         className={`relative rounded-xl border bg-neutral-900 ${accent} flex flex-col justify-between overflow-hidden p-5 shadow-md hover:shadow-lg`}
-      >
-         <motion.div
-            initial={{ opacity: 0.2, scale: 1 }}
-            animate={{ opacity: [0.2, 0.5, 0.2], scale: [1, 1.05, 1] }}
-            transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
-            className={`pointer-events-none absolute inset-0 rounded-xl ${pulseColor}`}
-         />
-
-         <div className="relative z-10 flex items-center justify-between">
-            <p className="text-sm text-neutral-400">{label}</p>
-            <Icon className="h-5 w-5 text-neutral-400" />
-         </div>
-         <div
-            className={`relative z-10 mt-3 truncate text-xl font-bold ${textColor}`}
-         >
-            {loading ? (
-               <Skeleton className="h-7 w-full rounded" />
-            ) : (
-               <AnimatedNumber value={value} format={format} />
-            )}
-         </div>
-      </motion.div>
-   );
-};
-
 export default Home;
