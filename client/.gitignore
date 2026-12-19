@@ -30,3 +30,6 @@ build/
 *.njsproj
 *.sln
 *.sw?
+
+# ignore AGENTS.md file
+AGENTS.md

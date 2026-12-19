@@ -9,7 +9,7 @@ import {
    updateSharedFunds,
    updateUserSharePermission,
 } from "../firebase/data"; // fetch all users
-import { Loader2, User, Share2 } from "lucide-react";
+import { Loader2, LogOut, User, Share2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import Divider from "../components/Divider";
 import Switch from "../components/Switch";
@@ -26,7 +26,8 @@ import CircularLoader from "../components/CircularLoader";
 const Account = () => {
    const { theme, setTheme } = useTheme();
    const reduceMotion = usePrefersReducedMotion();
-   const { user, loading: authLoading } = useAuthContext();
+   const { user, loading: authLoading, logoutUser } = useAuthContext();
+   const [signingOut, setSigningOut] = useState(false);
    const [profile, setProfile] = useState(null);
    const [loading, setLoading] = useState(true);
    const [users, setUsers] = useState([]);
@@ -495,20 +496,61 @@ const Account = () => {
 
                <Divider className="my-5 md:my-6" />
 
-               {/* Back / Home */}
-               <motion.div
-                  className="text-muted text-center text-sm"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.6 }}
-               >
-                  <Link
-                     to="/"
-                     className="text-brand font-medium hover:underline"
+               <div className="flex items-center justify-between gap-3 md:justify-center">
+                  {/* Back / Home */}
+                  <motion.div
+                     className="text-muted text-center text-sm"
+                     initial={{ opacity: 0, y: 20 }}
+                     animate={{ opacity: 1, y: 0 }}
+                     transition={{ duration: 0.5, delay: 0.6 }}
                   >
-                     <span className="text-light/80">Go to</span> Home
-                  </Link>
-               </motion.div>
+                     <Link
+                        to="/"
+                        className="text-brand font-medium hover:underline"
+                     >
+                        <span className="text-light/80">Go to</span> Home
+                     </Link>
+                  </motion.div>
+
+                  {/* Sign Out (Phone View Only) */}
+                  <motion.div
+                     initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+                     animate={{ opacity: 1, y: 0 }}
+                     transition={
+                        reduceMotion
+                           ? { duration: 0 }
+                           : { duration: 0.5, delay: 0.6 }
+                     }
+                     className="md:hidden"
+                  >
+                     <motion.button
+                        type="button"
+                        whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                        onClick={async () => {
+                           setSigningOut(true);
+                           try {
+                              await logoutUser();
+                              toast.success("Signed out successfully");
+                           } catch {
+                              toast.error(
+                                 "Could not sign out. Please try again.",
+                              );
+                           } finally {
+                              setSigningOut(false);
+                           }
+                        }}
+                        disabled={signingOut}
+                        className="border-negative/35 text-vh-red flex w-full items-center justify-center gap-2 rounded-lg border bg-red-500/10 px-4 py-2.5 text-sm font-medium transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                     >
+                        {signingOut ? (
+                           <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                           <LogOut className="h-4 w-4" />
+                        )}
+                        {signingOut ? "Signing out..." : "Sign out"}
+                     </motion.button>
+                  </motion.div>
+               </div>
             </motion.div>
          </div>
 
