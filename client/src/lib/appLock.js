@@ -1,11 +1,13 @@
 const STORAGE_PREFIX = "vh_app_lock_v1_"; // Prefix for localStorage keys to avoid collisions with other data.
+const SESSION_UNLOCK_PREFIX = "vh_app_unlocked_v1_"; // Prefix for sessionStorage key so refreshes stay unlocked.
+const LAST_ACTIVE_PREFIX = "vh_app_last_active_v1_"; // Prefix for localStorage timestamp to enforce 30s restart/background grace period.
 const PBKDF2_ITERATIONS = 100000; // Number of iterations for PBKDF2 hashing.
 const MAX_FAILED_ATTEMPTS = 5; // Maximum number of failed attempts before lockout.
 const BASE_LOCKOUT_MS = 30000; // Base lockout duration in milliseconds (30 seconds).
 const MAX_LOCKOUT_MS = 300000; // Maximum lockout duration in milliseconds (5 minutes).
 
 export const PIN_LENGTH = 4; // Length of the PIN code in digits.
-export const BACKGROUND_LOCK_GRACE_MS = 10000; // Grace period in milliseconds before requiring the PIN after the app goes to the background (10 seconds).
+export const BACKGROUND_LOCK_GRACE_MS = 30000; // Grace period in milliseconds before requiring the PIN after closing or backgrounding (30 seconds).
 
 /**
  * Detect Android or iOS (including iPadOS reporting as MacIntel with touch).
@@ -148,8 +150,59 @@ export function clearAppLock(uid) {
    if (!uid) return;
    try {
       localStorage.removeItem(getStorageKey(uid));
+      localStorage.removeItem(`${LAST_ACTIVE_PREFIX}${uid}`);
+      sessionStorage.removeItem(`${SESSION_UNLOCK_PREFIX}${uid}`);
    } catch {
       // Ignore storage errors
+   }
+}
+
+export function isSessionUnlocked(uid) {
+   if (!uid) return false;
+   try {
+      return sessionStorage.getItem(`${SESSION_UNLOCK_PREFIX}${uid}`) === "1";
+   } catch {
+      return false;
+   }
+}
+
+export function markSessionUnlocked(uid) {
+   if (!uid) return;
+   try {
+      sessionStorage.setItem(`${SESSION_UNLOCK_PREFIX}${uid}`, "1");
+      localStorage.setItem(`${LAST_ACTIVE_PREFIX}${uid}`, String(Date.now()));
+   } catch {
+      // Ignore storage errors
+   }
+}
+
+export function clearSessionUnlocked(uid) {
+   if (!uid) return;
+   try {
+      sessionStorage.removeItem(`${SESSION_UNLOCK_PREFIX}${uid}`);
+   } catch {
+      // Ignore storage errors
+   }
+}
+
+export function recordLastActive(uid) {
+   if (!uid) return;
+   try {
+      localStorage.setItem(`${LAST_ACTIVE_PREFIX}${uid}`, String(Date.now()));
+   } catch {
+      // Ignore storage errors
+   }
+}
+
+export function isWithinUnlockGrace(uid) {
+   if (!uid) return false;
+   try {
+      const raw = localStorage.getItem(`${LAST_ACTIVE_PREFIX}${uid}`);
+      const lastActive = Number(raw);
+      if (!Number.isFinite(lastActive) || lastActive <= 0) return false;
+      return Date.now() - lastActive < BACKGROUND_LOCK_GRACE_MS;
+   } catch {
+      return false;
    }
 }
 

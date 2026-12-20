@@ -10,8 +10,13 @@ import {
 import {
    BACKGROUND_LOCK_GRACE_MS,
    clearAppLock,
+   clearSessionUnlocked,
    isAppLockEnabled,
    isMobileOS,
+   isSessionUnlocked,
+   isWithinUnlockGrace,
+   markSessionUnlocked,
+   recordLastActive,
    saveAppLockPin,
    verifyAppLockPin,
 } from "../lib/appLock";
@@ -41,15 +46,34 @@ export function useAppLock(user) {
 
       const active = isAppLockEnabled(uid);
       setEnabled(active);
-      setIsLocked(active);
+
+      if (!active) {
+         setIsLocked(false);
+         return;
+      }
+
+      // Keep unlocked across page refreshes or within 30s of closing/reopening.
+      if (isSessionUnlocked(uid) || isWithinUnlockGrace(uid)) {
+         markSessionUnlocked(uid);
+         setIsLocked(false);
+      } else {
+         setIsLocked(true);
+      }
    }, [uid, mobileSupported]);
 
    useEffect(() => {
       if (!uid || !mobileSupported || !enabled) return;
 
+      const handleHide = () => {
+         if (!isLocked) {
+            hiddenAtRef.current = Date.now();
+            recordLastActive(uid);
+         }
+      };
+
       const handleVisibilityChange = () => {
          if (document.visibilityState === "hidden") {
-            hiddenAtRef.current = Date.now();
+            handleHide();
          } else if (
             document.visibilityState === "visible" &&
             hiddenAtRef.current !== null
@@ -57,18 +81,24 @@ export function useAppLock(user) {
             const elapsed = Date.now() - hiddenAtRef.current;
             hiddenAtRef.current = null;
             if (elapsed >= BACKGROUND_LOCK_GRACE_MS) {
+               clearSessionUnlocked(uid);
                setIsLocked(true);
+            } else {
+               recordLastActive(uid);
             }
          }
       };
 
       document.addEventListener("visibilitychange", handleVisibilityChange);
-      return () =>
+      window.addEventListener("pagehide", handleHide);
+      return () => {
          document.removeEventListener(
             "visibilitychange",
             handleVisibilityChange,
          );
-   }, [uid, mobileSupported, enabled]);
+         window.removeEventListener("pagehide", handleHide);
+      };
+   }, [uid, mobileSupported, enabled, isLocked]);
 
    const unlock = useCallback(
       async (pin) => {
@@ -77,6 +107,7 @@ export function useAppLock(user) {
          }
          const result = await verifyAppLockPin(uid, pin);
          if (result.ok) {
+            markSessionUnlocked(uid);
             setIsLocked(false);
          }
          return result;
@@ -88,6 +119,7 @@ export function useAppLock(user) {
       async (pin) => {
          if (!uid) return;
          await saveAppLockPin(uid, pin);
+         markSessionUnlocked(uid);
          setEnabled(true);
          setIsLocked(false);
       },
