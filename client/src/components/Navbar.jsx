@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthContext } from "../context/AuthContext";
+import { useOnlineStatus } from "../hooks/useOnlineStatus";
 
 const links = [
    { to: "/", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -37,10 +38,11 @@ const routeTitles = [
 
 const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
    const { user, logoutUser } = useAuthContext();
+   const { pathname } = useLocation();
+   const isOnline = useOnlineStatus();
    const [failedPhotoURL, setFailedPhotoURL] = useState(null);
    const photoURL = user?.photoURL;
    const showPhoto = photoURL && photoURL !== failedPhotoURL;
-   const { pathname } = useLocation();
    const toggleLabel = sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
    const SidebarToggleIcon = sidebarCollapsed ? PanelLeftOpen : PanelLeftClose;
    const labelVisibility = sidebarCollapsed ? "opacity-0" : "opacity-100";
@@ -187,34 +189,63 @@ const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
                </span>
             </div>
 
-            <Link
-               to="/account"
-               className="hover:bg-surface-raised/70 flex items-center gap-3 rounded-full py-1 pr-1 pl-2 transition-colors"
-               title="Account settings"
-               aria-label="Account settings"
-            >
-               <span className="text-muted hidden max-w-48 truncate text-xs sm:block">
-                  {user?.displayName || user?.email}
+            <div className="flex items-center gap-2 sm:gap-3">
+               {/* Online Status */}
+               <span
+                  role="status"
+                  aria-live="polite"
+                  title={
+                     isOnline
+                        ? "Connected to the internet"
+                        : "You are offline — live portfolio data is unavailable"
+                  }
+                  className={
+                     "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors " +
+                     (isOnline
+                        ? "border-positive/30 bg-positive/10 text-positive"
+                        : "border-negative/35 text-vh-red bg-red-500/15")
+                  }
+               >
+                  <span
+                     aria-hidden="true"
+                     className={
+                        "size-1.5 rounded-full " +
+                        (isOnline ? "bg-positive" : "bg-negative")
+                     }
+                  />
+                  {isOnline ? "Online" : "Offline"}
                </span>
 
-               <span
-                  className="border-brand/25 bg-brand-soft text-brand flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xs font-bold"
-                  aria-hidden="true"
+               {/* Account Link Avatar */}
+               <Link
+                  to="/account"
+                  className="hover:bg-surface-raised/70 flex items-center gap-3 rounded-full py-1 pr-1 pl-2 transition-colors"
+                  title="Account settings"
+                  aria-label="Account settings"
                >
-                  {showPhoto ? (
-                     <img
-                        src={photoURL}
-                        alt=""
-                        className="h-full w-full object-cover"
-                        onError={() => setFailedPhotoURL(photoURL)}
-                     />
-                  ) : (
-                     (user?.displayName || user?.email || "V")
-                        .slice(0, 2)
-                        .toUpperCase()
-                  )}
-               </span>
-            </Link>
+                  <span className="text-muted hidden max-w-48 truncate text-xs sm:block">
+                     {user?.displayName || user?.email}
+                  </span>
+
+                  <span
+                     className="border-brand/25 bg-brand-soft text-brand flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xs font-bold"
+                     aria-hidden="true"
+                  >
+                     {showPhoto ? (
+                        <img
+                           src={photoURL}
+                           alt=""
+                           className="h-full w-full object-cover"
+                           onError={() => setFailedPhotoURL(photoURL)}
+                        />
+                     ) : (
+                        (user?.displayName || user?.email || "V")
+                           .slice(0, 2)
+                           .toUpperCase()
+                     )}
+                  </span>
+               </Link>
+            </div>
          </header>
       </>
    );
