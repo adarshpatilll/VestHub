@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const PROBE_INTERVAL_MS = 8000;
-const PROBE_TIMEOUT_MS = 3500;
+const PROBE_TIMEOUT_MS = 3500; // Timeout for the reachability probe in 3.5 seconds
 
 /**
  * Tracks real network connectivity using navigator.onLine events
- * combined with a lightweight same-origin reachability probe so
- * virtual adapters (e.g. Windows/WSL/VPN) don't keep status stuck on Online.
+ * combined with a lightweight same-origin reachability probe on
+ * mount, focus, visibility change, and online events.
  */
 export function useOnlineStatus() {
    const [isOnline, setIsOnline] = useState(() =>
@@ -60,12 +59,6 @@ export function useOnlineStatus() {
       window.addEventListener("focus", handleVisibilityOrFocus);
       document.addEventListener("visibilitychange", handleVisibilityOrFocus);
 
-      const intervalId = window.setInterval(() => {
-         if (document.visibilityState === "visible") {
-            checkConnectivity();
-         }
-      }, PROBE_INTERVAL_MS);
-
       return () => {
          window.removeEventListener("online", handleOnline);
          window.removeEventListener("offline", handleOffline);
@@ -74,7 +67,6 @@ export function useOnlineStatus() {
             "visibilitychange",
             handleVisibilityOrFocus,
          );
-         window.clearInterval(intervalId);
       };
    }, [checkConnectivity]);
 

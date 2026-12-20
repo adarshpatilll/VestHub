@@ -166,7 +166,7 @@ const Home = () => {
             {/* Current Portfolio Value */}
             <section className="vh-panel relative flex flex-col justify-between overflow-hidden p-6 sm:p-8">
                {/* Background shape */}
-               <div className="bg-brand/8 pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full blur-3xl" />
+               {/* <div className="bg-brand/8 pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full blur-3xl" /> */}
 
                {/* Portfolio value summary */}
                <div>

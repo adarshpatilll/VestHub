@@ -124,7 +124,7 @@ export default function SpoilerValue({ hidden, children, className = "" }) {
                   maskImage:
                      "radial-gradient(ellipse at center, #000 62%, transparent 100%)",
                }}
-               className="pointer-events-none absolute inset-0 h-full w-full"
+               className="pointer-events-none absolute rounded-md inset-0 h-full w-full"
             />
          )}
       </span>
