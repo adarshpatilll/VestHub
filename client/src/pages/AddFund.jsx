@@ -192,7 +192,7 @@ const AddFund = () => {
                animate={{ opacity: 1 }}
                transition={{ delay: 0.2, duration: 0.4 }}
             >
-               <div className="grid gap-5 sm:grid-cols-2">
+               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   {/* Folio Number */}
                   <div className="flex flex-col">
                      <label className="vh-label">Folio Number</label>

@@ -73,7 +73,8 @@ export default function SearchSelect({
             }}
          >
             <span
-               className={`flex-1 truncate ${
+               title={value || undefined}
+               className={`min-w-0 flex-1 truncate ${
                   value ? "text-light" : "text-light/50"
                }`}
             >
@@ -111,7 +112,7 @@ export default function SearchSelect({
                <motion.ul
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
-                  className="hide-scrollbar max-h-52 overflow-y-auto"
+                  className="hide-scrollbar max-h-52 overflow-y-auto wrap-anywhere"
                >
                   {filtered.map((opt, idx) => (
                      <li
