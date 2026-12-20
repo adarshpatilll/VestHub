@@ -1,14 +1,18 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
    WalletCards,
    TrendingUp,
    Layers3,
    ChevronRight,
+   Eye,
+   EyeOff,
 } from "lucide-react";
 import { useFundsContext } from "../context/FundContext";
 import { useAuthContext } from "../context/AuthContext";
 
 import FundCard from "../components/FundCard";
+import SpoilerValue from "../components/SpoilerValue";
 import { getAllocation } from "../lib/allocation";
 import { getPeriodPerformance } from "../lib/periodReturns";
 import Skeleton from "../components/Skeleton";
@@ -20,9 +24,30 @@ const money = (value) =>
       maximumFractionDigits: 2,
    }).format(Number(value) || 0);
 
+const HIDE_VALUES_STORAGE_KEY = "vh_hide_dashboard_values";
+
 const Home = () => {
    const { funds = [], loading } = useFundsContext();
    const { user } = useAuthContext();
+   const [hideValues, setHideValues] = useState(() => {
+      try {
+         return window.localStorage.getItem(HIDE_VALUES_STORAGE_KEY) === "true";
+      } catch {
+         return false;
+      }
+   });
+
+   const toggleHideValues = () => {
+      setHideValues((prev) => {
+         const next = !prev;
+         try {
+            window.localStorage.setItem(HIDE_VALUES_STORAGE_KEY, String(next));
+         } catch {
+            // Ignore storage errors
+         }
+         return next;
+      });
+   };
 
    const specialUser =
       user?.email === import.meta.env.VITE_USER_EMAIL_FOR_DATA_MANIPULATION;
@@ -63,17 +88,24 @@ const Home = () => {
       .slice(0, 3);
 
    const stats = [
-      { label: "Invested", value: money(totals.invested), icon: WalletCards },
+      {
+         label: "Invested",
+         value: money(totals.invested),
+         icon: WalletCards,
+         maskable: true,
+      },
       {
          label: "Profit / loss",
          value: (pnl >= 0 ? "+" : "-") + money(Math.abs(pnl)),
          icon: TrendingUp,
          tone: pnl >= 0 ? "vh-profit" : "vh-loss",
+         maskable: true,
       },
       {
          label: "Funds tracked",
          value: funds.length + (funds.length === 1 ? " scheme" : " schemes"),
          icon: Layers3,
+         maskable: false,
       },
    ];
 
@@ -138,13 +170,31 @@ const Home = () => {
 
                {/* Portfolio value summary */}
                <div>
-                  <p className="vh-label">Current portfolio value</p>
+                  <div className="flex items-center justify-between gap-3">
+                     <p className="vh-label">Current portfolio value</p>
+                     <button
+                        type="button"
+                        onClick={toggleHideValues}
+                        aria-label={
+                           hideValues
+                              ? "Show portfolio values"
+                              : "Hide portfolio values"
+                        }
+                        aria-pressed={hideValues}
+                        title={hideValues ? "Show values" : "Hide values"}
+                        className="border-line bg-surface-raised/80 text-muted hover:border-brand/40 hover:text-light grid size-8 shrink-0 place-items-center rounded-xl border transition-colors"
+                     >
+                        {hideValues ? <EyeOff size={16} /> : <Eye size={16} />}
+                     </button>
+                  </div>
                   <div className="mt-4">
                      {loading ? (
                         <Skeleton className="h-12 w-64 rounded-lg" />
                      ) : (
                         <p className="vh-heading text-3xl break-words tabular-nums sm:text-5xl">
-                           {money(totals.current)}
+                           <SpoilerValue hidden={hideValues}>
+                              {money(totals.current)}
+                           </SpoilerValue>
                         </p>
                      )}
                   </div>
@@ -157,8 +207,10 @@ const Home = () => {
                               : "bg-negative/12 text-negative")
                         }
                      >
-                        {pnl >= 0 ? "+" : "-"}
-                        {money(Math.abs(pnl))}
+                        <SpoilerValue hidden={hideValues}>
+                           {pnl >= 0 ? "+" : "-"}
+                           {money(Math.abs(pnl))}
+                        </SpoilerValue>
                      </span>
                      <span
                         className={
@@ -181,8 +233,10 @@ const Home = () => {
                                     : "vh-loss font-semibold"
                               }
                            >
-                              {dayStats.amount >= 0 ? "+" : "-"}
-                              {money(Math.abs(dayStats.amount))}
+                              <SpoilerValue hidden={hideValues}>
+                                 {dayStats.amount >= 0 ? "+" : "-"}
+                                 {money(Math.abs(dayStats.amount))}
+                              </SpoilerValue>
                            </span>
                         </span>
                      )}
@@ -235,7 +289,9 @@ const Home = () => {
                                  </span>
                               </div>
                               <p className="text-muted mb-2 pl-4 text-xs tabular-nums">
-                                 {money(value)}
+                                 <SpoilerValue hidden={hideValues}>
+                                    {money(value)}
+                                 </SpoilerValue>
                               </p>
                               <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
                                  <div
@@ -260,7 +316,7 @@ const Home = () => {
          </div>
 
          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {stats.map(({ label, value, icon: Icon, tone }) => (
+            {stats.map(({ label, value, icon: Icon, tone, maskable }) => (
                <div
                   key={label}
                   className="vh-panel hover:border-line/80 flex min-h-28 flex-col justify-between p-5 transition-colors"
@@ -278,7 +334,13 @@ const Home = () => {
                            (tone || "")
                         }
                      >
-                        {value}
+                        {maskable ? (
+                           <SpoilerValue hidden={hideValues}>
+                              {value}
+                           </SpoilerValue>
+                        ) : (
+                           value
+                        )}
                      </p>
                   )}
                </div>
@@ -302,10 +364,19 @@ const Home = () => {
                </Link>
             </div>
 
+            {/* Top 3 Funds only visible when values are not hidden */}
             {loading ? (
                <Skeleton className="h-64 w-full rounded-2xl" />
             ) : topFunds.length ? (
-               <FundCard filteredFunds={topFunds} />
+               hideValues ? (
+                  <div className="vh-panel flex flex-col items-center gap-3 px-5 py-10 text-center">
+                     <p className="text-muted text-sm">
+                        Your top funds are hidden.
+                     </p>
+                  </div>
+               ) : (
+                  <FundCard filteredFunds={topFunds} />
+               )
             ) : (
                <div className="vh-panel flex flex-col items-center gap-3 px-5 py-10 text-center">
                   <p className="text-muted text-sm">
