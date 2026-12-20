@@ -117,7 +117,7 @@ const Register = () => {
 
    return (
       <motion.div
-         className="flex min-h-screen items-center justify-center bg-dark p-4 transition-colors duration-300"
+         className="flex min-h-dvh items-center justify-center bg-dark p-4 transition-colors duration-300"
          variants={containerVariants}
          initial="hidden"
          animate="visible"

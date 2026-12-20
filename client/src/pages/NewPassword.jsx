@@ -47,7 +47,7 @@ const NewPassword = () => {
    };
 
    return (
-      <div className="flex min-h-screen items-center justify-center bg-dark p-4">
+      <div className="flex min-h-dvh items-center justify-center bg-dark p-4">
          <div className="bg-surface max-xs:p-4 w-full max-w-md rounded-2xl border border-line p-6 shadow-xl">
             <h2 className="text-light max-xs:text-lg mb-4 text-xl font-bold">
                Set New Password

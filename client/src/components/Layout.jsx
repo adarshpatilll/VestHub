@@ -24,7 +24,7 @@ const Layout = () => {
 
    return (
       <div
-         className="bg-dark text-light min-h-screen"
+         className="bg-dark text-light flex min-h-dvh flex-col overflow-x-clip"
          style={{ "--vh-sidebar-width": sidebarCollapsed ? "5rem" : "15rem" }}
       >
          <ScrollRestoration />
@@ -32,7 +32,7 @@ const Layout = () => {
             sidebarCollapsed={sidebarCollapsed}
             onToggleSidebar={() => setSidebarCollapsed((collapsed) => !collapsed)}
          />
-         <main className="min-h-screen px-4 pt-24 pb-28 sm:px-6 md:ml-[var(--vh-sidebar-width)] md:px-8 md:pb-12 motion-safe:transition-[margin-left] motion-safe:duration-300 motion-safe:ease-in-out">
+         <main className="flex-1 px-4 pt-24 pb-28 sm:px-6 md:ml-[var(--vh-sidebar-width)] md:px-8 md:pb-12 motion-safe:transition-[margin-left] motion-safe:duration-300 motion-safe:ease-in-out">
             <div className="mx-auto max-w-7xl">
                <Outlet />
             </div>

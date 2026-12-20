@@ -189,7 +189,7 @@ export default function LockScreen({
    };
 
    return (
-      <section className="bg-dark relative isolate flex min-h-dvh items-center justify-center overflow-hidden px-5 py-8">
+      <section className="bg-dark fixed inset-0 z-50 isolate flex h-dvh w-full items-center justify-center overflow-y-auto overscroll-none px-5 py-8">
          <StartupBackdrop reduceMotion={reduceMotion} />
 
          <motion.div

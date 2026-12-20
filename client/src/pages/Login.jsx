@@ -69,7 +69,7 @@ const Login = () => {
    };
 
    return (
-      <div className="flex min-h-screen items-center justify-center bg-dark p-6 sm:p-8 lg:p-10">
+      <div className="flex min-h-dvh items-center justify-center bg-dark p-6 sm:p-8 lg:p-10">
          <motion.div
             className="bg-surface max-xs:max-w-xs w-full max-w-sm overflow-hidden rounded-2xl border border-line shadow-md shadow-neutral-900 sm:max-w-md md:max-w-lg"
             initial={{ opacity: 0, y: 50 }}

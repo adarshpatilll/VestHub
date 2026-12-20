@@ -7,7 +7,7 @@ const ProtectedRoute = () => {
 
 	if (loading) {
 		return (
-			<div className="flex min-h-screen w-full items-center justify-center bg-dark">
+			<div className="flex min-h-dvh w-full items-center justify-center bg-dark">
 				<CircularLoader label="Checking session..." />
 			</div>
 		);

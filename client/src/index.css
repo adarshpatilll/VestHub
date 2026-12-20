@@ -90,6 +90,11 @@ body,
 #root {
    min-height: 100%;
 }
+html,
+body {
+   overflow-x: clip;
+   overscroll-behavior-y: none;
+}
 body {
    margin: 0;
    background: var(--vh-bg);

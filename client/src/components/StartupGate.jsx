@@ -64,7 +64,7 @@ export default function StartupGate({ children, loading }) {
    return (
       <>
          {starting && (
-            <section className="bg-dark relative isolate grid min-h-dvh place-items-center overflow-hidden px-6">
+            <section className="bg-dark fixed inset-0 z-50 isolate grid h-dvh w-full touch-none place-items-center overflow-hidden overscroll-none px-6">
                <StartupBackdrop reduceMotion={reduceMotion} />
                {!introComplete ? (
                   <BrandIntro reduceMotion={reduceMotion} />

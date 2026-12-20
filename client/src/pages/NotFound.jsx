@@ -7,7 +7,7 @@ const NotFound = () => {
 
    return (
       <motion.div
-         className="bg-dark text-light flex min-h-screen flex-col items-center justify-center px-4"
+         className="bg-dark text-light flex min-h-dvh flex-col items-center justify-center px-4"
          initial={{ opacity: 0 }}
          animate={{ opacity: 1 }}
          exit={{ opacity: 0 }}

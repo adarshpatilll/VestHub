@@ -33,7 +33,7 @@ const ForgotPassword = () => {
 	};
 
 	return (
-		<div className="min-h-screen flex items-center justify-center bg-dark p-4">
+		<div className="min-h-dvh flex items-center justify-center bg-dark p-4">
 			<div className="w-full max-w-md bg-surface rounded-2xl shadow-2xl border border-line p-6 sm:p-8">
 				<h2 className="text-2xl font-bold text-light mb-4 text-center">
 					Reset Password
