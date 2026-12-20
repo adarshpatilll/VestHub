@@ -353,6 +353,7 @@ const Account = () => {
                   transition={{ duration: 0.5, delay: 0.3 }}
                   className="vh-panel-soft space-y-4 p-5"
                >
+                  {/* Edit Mode */}
                   <div className="flex items-center justify-between gap-2">
                      <p id="edit-mode-label" className="text-muted text-sm">
                         Turn on edit mode to modify or delete funds
@@ -364,6 +365,7 @@ const Account = () => {
                      />
                   </div>
 
+                  {/* Share Permission */}
                   <div className="flex items-center justify-between gap-2">
                      <p
                         id="share-permission-label"
@@ -379,6 +381,7 @@ const Account = () => {
                      />
                   </div>
 
+                  {/* App Lock */}
                   {mobileSupported && (
                      <div className="border-line/60 space-y-2 border-t pt-4">
                         <div className="flex items-center justify-between gap-2">
@@ -399,6 +402,8 @@ const Account = () => {
                               }
                            />
                         </div>
+
+                        {/* App Lock Details show only if app lock is enabled */}
                         <AnimatePresence initial={false}>
                            {appLockEnabled && (
                               <motion.div
