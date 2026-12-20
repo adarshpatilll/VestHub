@@ -45,9 +45,14 @@ const Account = () => {
       mobileSupported,
       enabled: appLockEnabled,
       graceMs: appLockGraceMs,
+      biometricSupported,
+      biometricEnabled,
       enableLock,
       disableLock,
+      enableBiometric,
+      disableBiometric,
    } = useAppLockContext();
+   const [savingBiometric, setSavingBiometric] = useState(false);
    const [appLockModal, setAppLockModal] = useState({
       open: false,
       mode: "enable",
@@ -423,28 +428,79 @@ const Account = () => {
                                        ? { duration: 0 }
                                        : { duration: 0.2 }
                                  }
-                                 className="flex flex-wrap items-center justify-between gap-2 overflow-hidden pt-1"
+                                 className="space-y-3 overflow-hidden pt-1"
                               >
-                                 <span className="text-muted text-xs">
-                                    Auto-lock:{" "}
-                                    <span className="text-light font-medium">
-                                       {APP_LOCK_TIMING_OPTIONS.find(
-                                          (o) => o.value === appLockGraceMs,
-                                       )?.label || "30 seconds"}
+                                 <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-muted text-xs">
+                                       Auto-lock:{" "}
+                                       <span className="text-light font-medium">
+                                          {APP_LOCK_TIMING_OPTIONS.find(
+                                             (o) => o.value === appLockGraceMs,
+                                          )?.label || "30 seconds"}
+                                       </span>
                                     </span>
-                                 </span>
-                                 <button
-                                    type="button"
-                                    onClick={() =>
-                                       setAppLockModal({
-                                          open: true,
-                                          mode: "change",
-                                       })
-                                    }
-                                    className="text-brand text-xs font-medium hover:underline"
-                                 >
-                                    Change PIN / Timing
-                                 </button>
+                                    <button
+                                       type="button"
+                                       onClick={() =>
+                                          setAppLockModal({
+                                             open: true,
+                                             mode: "change",
+                                          })
+                                       }
+                                       className="text-brand text-xs font-medium hover:underline"
+                                    >
+                                       Change PIN / Timing
+                                    </button>
+                                 </div>
+
+                                 {biometricSupported && (
+                                    <div className="flex items-center justify-between gap-2">
+                                       <p
+                                          id="biometric-lock-label"
+                                          className="text-muted text-xs sm:text-sm"
+                                       >
+                                          Use Fingerprint / Face ID to unlock
+                                       </p>
+                                       <Switch
+                                          checked={biometricEnabled}
+                                          labelledBy="biometric-lock-label"
+                                          disabled={savingBiometric}
+                                          onToggle={async (nextValue) => {
+                                             if (savingBiometric) return;
+                                             if (!nextValue) {
+                                                disableBiometric();
+                                                toast.success(
+                                                   "Biometric unlock disabled",
+                                                );
+                                                return;
+                                             }
+                                             setSavingBiometric(true);
+                                             try {
+                                                await enableBiometric();
+                                                toast.success(
+                                                   "Biometric unlock enabled",
+                                                );
+                                             } catch (err) {
+                                                if (
+                                                   err?.name ===
+                                                      "NotAllowedError" ||
+                                                   err?.name === "AbortError"
+                                                ) {
+                                                   toast.error(
+                                                      "Biometric setup cancelled",
+                                                   );
+                                                } else {
+                                                   toast.error(
+                                                      "Could not enable biometric unlock",
+                                                   );
+                                                }
+                                             } finally {
+                                                setSavingBiometric(false);
+                                             }
+                                          }}
+                                       />
+                                    </div>
+                                 )}
                               </motion.div>
                            )}
                         </AnimatePresence>

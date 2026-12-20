@@ -10,17 +10,22 @@ import {
 import {
    BACKGROUND_LOCK_GRACE_MS,
    clearAppLock,
+   clearBiometric,
    clearSessionUnlocked,
    getAppLockGraceMs,
    isAppLockEnabled,
+   isBiometricEnabled,
+   isBiometricSupported,
    isMobileOS,
    isSessionUnlocked,
    isWithinUnlockGrace,
    markSessionUnlocked,
    normalizeAppLockGraceMs,
    recordLastActive,
+   registerBiometric,
    saveAppLockPin,
    verifyAppLockPin,
+   verifyBiometric,
 } from "../lib/appLock";
 
 export const AppLockContext = createContext(null);
@@ -37,13 +42,31 @@ export function useAppLock(user) {
    const mobileSupported = isMobileOS();
    const [enabled, setEnabled] = useState(false);
    const [graceMs, setGraceMs] = useState(BACKGROUND_LOCK_GRACE_MS);
+   const [biometricSupported, setBiometricSupported] = useState(false);
+   const [biometricEnabled, setBiometricEnabled] = useState(false);
    const [isLocked, setIsLocked] = useState(false);
    const hiddenAtRef = useRef(null);
+
+   useEffect(() => {
+      if (!mobileSupported) {
+         setBiometricSupported(false);
+         return;
+      }
+
+      let cancelled = false;
+      isBiometricSupported().then((supported) => {
+         if (!cancelled) setBiometricSupported(supported);
+      });
+      return () => {
+         cancelled = true;
+      };
+   }, [mobileSupported]);
 
    useEffect(() => {
       if (!uid || !mobileSupported) {
          setEnabled(false);
          setGraceMs(BACKGROUND_LOCK_GRACE_MS);
+         setBiometricEnabled(false);
          setIsLocked(false);
          return;
       }
@@ -52,6 +75,7 @@ export function useAppLock(user) {
       const userGraceMs = getAppLockGraceMs(uid);
       setEnabled(active);
       setGraceMs(userGraceMs);
+      setBiometricEnabled(active && isBiometricEnabled(uid));
 
       if (!active) {
          setIsLocked(false);
@@ -138,17 +162,45 @@ export function useAppLock(user) {
       if (!uid) return;
       clearAppLock(uid);
       setGraceMs(BACKGROUND_LOCK_GRACE_MS);
+      setBiometricEnabled(false);
       setEnabled(false);
       setIsLocked(false);
+   }, [uid]);
+
+   const enableBiometric = useCallback(async () => {
+      if (!uid) return;
+      await registerBiometric(uid, user?.email || user?.displayName);
+      setBiometricEnabled(true);
+   }, [uid, user?.email, user?.displayName]);
+
+   const disableBiometric = useCallback(() => {
+      if (!uid) return;
+      clearBiometric(uid);
+      setBiometricEnabled(false);
+   }, [uid]);
+
+   const unlockWithBiometric = useCallback(async () => {
+      if (!uid) return true;
+      const ok = await verifyBiometric(uid);
+      if (ok) {
+         markSessionUnlocked(uid);
+         setIsLocked(false);
+      }
+      return ok;
    }, [uid]);
 
    return {
       mobileSupported,
       enabled,
       graceMs,
+      biometricSupported,
+      biometricEnabled,
       isLocked,
       unlock,
+      unlockWithBiometric,
       enableLock,
       disableLock,
+      enableBiometric,
+      disableBiometric,
    };
 }

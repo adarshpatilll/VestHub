@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Delete, Loader2, LockKeyhole, LogOut } from "lucide-react";
+import { Delete, Fingerprint, Loader2, LockKeyhole, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { PIN_LENGTH, readAppLockRecord } from "../lib/appLock";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
@@ -21,11 +21,18 @@ const KEYPAD_KEYS = [
    "del",
 ];
 
-export default function LockScreen({ user, onUnlock, onSignOut }) {
+export default function LockScreen({
+   user,
+   onUnlock,
+   onSignOut,
+   biometricEnabled = false,
+   onBiometricUnlock,
+}) {
    const reduceMotion = usePrefersReducedMotion();
    const [pin, setPin] = useState("");
    const [error, setError] = useState("");
    const [verifying, setVerifying] = useState(false);
+   const [biometricPending, setBiometricPending] = useState(false);
    const [signingOut, setSigningOut] = useState(false);
    const [lockedUntil, setLockedUntil] = useState(() => {
       const record = readAppLockRecord(user?.uid);
@@ -58,6 +65,53 @@ export default function LockScreen({ user, onUnlock, onSignOut }) {
    }, [lockedUntil]);
 
    const isRateLimited = secondsLeft > 0;
+
+   const handleBiometricUnlock = useCallback(
+      async ({ silent = false } = {}) => {
+         if (
+            !biometricEnabled ||
+            !onBiometricUnlock ||
+            biometricPending ||
+            verifying ||
+            isRateLimited
+         ) {
+            return;
+         }
+         setBiometricPending(true);
+         if (!silent) setError("");
+         try {
+            const ok = await onBiometricUnlock();
+            if (!ok && !silent) {
+               setError("Biometric verification failed. Use your PIN.");
+            }
+         } catch (err) {
+            if (
+               !silent &&
+               err?.name !== "NotAllowedError" &&
+               err?.name !== "AbortError"
+            ) {
+               setError("Could not verify biometrics. Use your PIN.");
+            }
+         } finally {
+            setBiometricPending(false);
+         }
+      },
+      [
+         biometricEnabled,
+         onBiometricUnlock,
+         biometricPending,
+         verifying,
+         isRateLimited,
+      ],
+   );
+
+   useEffect(() => {
+      if (biometricEnabled && !isRateLimited) {
+         handleBiometricUnlock({ silent: true });
+      }
+      // Run once when LockScreen mounts for a biometric-enabled account.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, []);
 
    const submitPin = useCallback(
       async (candidate) => {
@@ -230,6 +284,24 @@ export default function LockScreen({ user, onUnlock, onSignOut }) {
                   );
                })}
             </div>
+
+            {biometricEnabled && !isRateLimited && (
+               <button
+                  type="button"
+                  onClick={() => handleBiometricUnlock({ silent: false })}
+                  disabled={biometricPending || verifying}
+                  className="border-brand/35 bg-brand/10 text-brand hover:bg-brand/15 mt-5 flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-medium transition-colors disabled:opacity-50"
+               >
+                  {biometricPending ? (
+                     <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                     <Fingerprint className="h-4 w-4" />
+                  )}
+                  {biometricPending
+                     ? "Checking biometrics..."
+                     : "Unlock with Biometrics"}
+               </button>
+            )}
 
             <button
                type="button"

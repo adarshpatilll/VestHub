@@ -10,7 +10,13 @@ import useAntiInspect from "./hooks/useAntiInspect";
 const App = () => {
    useAntiInspect();
    const { user, loading, logoutUser } = useAuthContext();
-   const { isLocked, unlock, disableLock } = useAppLockContext();
+   const {
+      isLocked,
+      unlock,
+      unlockWithBiometric,
+      biometricEnabled,
+      disableLock,
+   } = useAppLockContext();
 
    const handleLockSignOut = async () => {
       disableLock();
@@ -29,6 +35,8 @@ const App = () => {
                   user={user}
                   onUnlock={unlock}
                   onSignOut={handleLockSignOut}
+                  biometricEnabled={biometricEnabled}
+                  onBiometricUnlock={unlockWithBiometric}
                />
             ) : (
                <RouterProvider router={router} />

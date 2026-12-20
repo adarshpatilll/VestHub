@@ -1,4 +1,5 @@
 const STORAGE_PREFIX = "vh_app_lock_v1_"; // Prefix for localStorage keys to avoid collisions with other data.
+const BIOMETRIC_PREFIX = "vh_app_biometric_v1_"; // Prefix for localStorage WebAuthn credential ID.
 const SESSION_UNLOCK_PREFIX = "vh_app_unlocked_v1_"; // Prefix for sessionStorage key so refreshes stay unlocked.
 const LAST_ACTIVE_PREFIX = "vh_app_last_active_v1_"; // Prefix for localStorage timestamp to enforce 30s restart/background grace period.
 const PBKDF2_ITERATIONS = 100000; // Number of iterations for PBKDF2 hashing.
@@ -173,11 +174,144 @@ export function clearAppLock(uid) {
    if (!uid) return;
    try {
       localStorage.removeItem(getStorageKey(uid));
+      localStorage.removeItem(`${BIOMETRIC_PREFIX}${uid}`);
       localStorage.removeItem(`${LAST_ACTIVE_PREFIX}${uid}`);
       sessionStorage.removeItem(`${SESSION_UNLOCK_PREFIX}${uid}`);
    } catch {
       // Ignore storage errors
    }
+}
+
+function toBase64Url(buffer) {
+   const bytes = new Uint8Array(buffer);
+   let binary = "";
+   for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+   }
+   return btoa(binary)
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+}
+
+function fromBase64Url(value) {
+   const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+   const binary = atob(padded);
+   const bytes = new Uint8Array(binary.length);
+   for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+   }
+   return bytes;
+}
+
+export async function isBiometricSupported() {
+   if (
+      typeof window === "undefined" ||
+      typeof window.PublicKeyCredential === "undefined" ||
+      typeof navigator?.credentials?.create !== "function"
+   ) {
+      return false;
+   }
+
+   try {
+      return await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+   } catch {
+      return false;
+   }
+}
+
+export function readBiometricCredentialId(uid) {
+   if (!uid) return null;
+   try {
+      const val = localStorage.getItem(`${BIOMETRIC_PREFIX}${uid}`);
+      return typeof val === "string" && val.length > 0 ? val : null;
+   } catch {
+      return null;
+   }
+}
+
+export function isBiometricEnabled(uid) {
+   return Boolean(readBiometricCredentialId(uid));
+}
+
+export function clearBiometric(uid) {
+   if (!uid) return;
+   try {
+      localStorage.removeItem(`${BIOMETRIC_PREFIX}${uid}`);
+   } catch {
+      // Ignore storage errors
+   }
+}
+
+export async function registerBiometric(uid, userLabel) {
+   if (!uid) throw new Error("Missing user ID");
+
+   if (!(await isBiometricSupported())) {
+      throw new Error("Biometric authentication is unavailable on this device");
+   }
+
+   const challenge = window.crypto.getRandomValues(new Uint8Array(32));
+   const userIdBytes = new TextEncoder().encode(uid).slice(0, 64);
+
+   const credential = await navigator.credentials.create({
+      publicKey: {
+         challenge,
+         rp: {
+            name: "VestHub",
+            id: window.location.hostname,
+         },
+         user: {
+            id: userIdBytes,
+            name: userLabel || uid,
+            displayName: userLabel || "Investor",
+         },
+         pubKeyCredParams: [
+            { alg: -7, type: "public-key" },
+            { alg: -257, type: "public-key" },
+         ],
+         authenticatorSelection: {
+            authenticatorAttachment: "platform",
+            userVerification: "required",
+            residentKey: "discouraged",
+         },
+         timeout: 60000,
+         attestation: "none",
+      },
+   });
+
+   if (!credential?.rawId) {
+      throw new Error("Biometric registration did not return a credential");
+   }
+
+   const encodedId = toBase64Url(credential.rawId);
+   localStorage.setItem(`${BIOMETRIC_PREFIX}${uid}`, encodedId);
+}
+
+export async function verifyBiometric(uid) {
+   const storedId = readBiometricCredentialId(uid);
+   if (!storedId) return false;
+
+   const challenge = window.crypto.getRandomValues(new Uint8Array(32));
+   const allowIdBytes = fromBase64Url(storedId);
+
+   const assertion = await navigator.credentials.get({
+      publicKey: {
+         challenge,
+         rpId: window.location.hostname,
+         allowCredentials: [
+            {
+               id: allowIdBytes,
+               type: "public-key",
+               transports: ["internal"],
+            },
+         ],
+         userVerification: "required",
+         timeout: 60000,
+      },
+   });
+
+   if (!assertion?.rawId) return false;
+   return timingSafeEqual(toBase64Url(assertion.rawId), storedId);
 }
 
 export function isSessionUnlocked(uid) {
