@@ -93,7 +93,6 @@ body,
 html,
 body {
    overflow-x: clip;
-   overscroll-behavior-y: none;
 }
 body {
    margin: 0;
