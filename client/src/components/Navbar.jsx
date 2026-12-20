@@ -118,7 +118,11 @@ const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
                               : "text-muted hover:bg-surface-raised hover:text-light")
                         }
                      >
-                        <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+                        <Icon
+                           size={18}
+                           strokeWidth={1.8}
+                           className="shrink-0"
+                        />
                         <span
                            className={
                               "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
@@ -235,35 +239,33 @@ const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
                </Tooltip>
 
                {/* Account Link Avatar */}
-               <Tooltip label="Account settings" side="bottom">
-                  <Link
-                     to="/account"
-                     className="hover:bg-surface-raised/70 flex items-center gap-3 rounded-full py-1 pr-1 pl-2 transition-colors"
-                     aria-label="Account settings"
-                  >
-                     <span className="text-muted hidden max-w-48 truncate text-xs sm:block">
-                        {user?.displayName || user?.email}
-                     </span>
+               <Link
+                  to="/account"
+                  className="hover:bg-surface-raised/70 flex items-center gap-3 rounded-full py-1 pr-1 pl-2 transition-colors"
+                  aria-label="Account settings"
+               >
+                  <span className="text-muted hidden max-w-48 truncate text-xs sm:block">
+                     {user?.displayName || user?.email}
+                  </span>
 
-                     <span
-                        className="border-brand/25 bg-brand-soft text-brand flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xs font-bold"
-                        aria-hidden="true"
-                     >
-                        {showPhoto ? (
-                           <img
-                              src={photoURL}
-                              alt=""
-                              className="h-full w-full object-cover"
-                              onError={() => setFailedPhotoURL(photoURL)}
-                           />
-                        ) : (
-                           (user?.displayName || user?.email || "V")
-                              .slice(0, 2)
-                              .toUpperCase()
-                        )}
-                     </span>
-                  </Link>
-               </Tooltip>
+                  <span
+                     className="border-brand/25 bg-brand-soft text-brand flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xs font-bold"
+                     aria-hidden="true"
+                  >
+                     {showPhoto ? (
+                        <img
+                           src={photoURL}
+                           alt=""
+                           className="h-full w-full object-cover"
+                           onError={() => setFailedPhotoURL(photoURL)}
+                        />
+                     ) : (
+                        (user?.displayName || user?.email || "V")
+                           .slice(0, 2)
+                           .toUpperCase()
+                     )}
+                  </span>
+               </Link>
             </div>
          </header>
       </>
