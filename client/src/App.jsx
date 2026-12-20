@@ -1,13 +1,21 @@
 import ResponsiveToaster from "./components/ResponsiveToaster";
 import StartupGate from "./components/StartupGate";
+import LockScreen from "./components/LockScreen";
 import { useAuthContext } from "./context/AuthContext";
+import { useAppLockContext } from "./hooks/useAppLock";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./routes/router.config";
 import useAntiInspect from "./hooks/useAntiInspect";
 
 const App = () => {
    useAntiInspect();
-   const { loading } = useAuthContext();
+   const { user, loading, logoutUser } = useAuthContext();
+   const { isLocked, unlock, disableLock } = useAppLockContext();
+
+   const handleLockSignOut = async () => {
+      disableLock();
+      await logoutUser();
+   };
 
    return (
       <>
@@ -16,7 +24,15 @@ const App = () => {
 
          {/* Router setup */}
          <StartupGate loading={loading}>
-            <RouterProvider router={router} />
+            {user && isLocked ? (
+               <LockScreen
+                  user={user}
+                  onUnlock={unlock}
+                  onSignOut={handleLockSignOut}
+               />
+            ) : (
+               <RouterProvider router={router} />
+            )}
          </StartupGate>
       </>
    );

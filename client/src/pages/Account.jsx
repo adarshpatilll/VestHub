@@ -20,6 +20,9 @@ import SearchSelect from "../components/SearchSelect";
 import ShareModal from "./../components/ShareModal";
 import { toast } from "sonner";
 import { useEditMode } from "../context/EditModeContext";
+import { useAppLockContext } from "../hooks/useAppLock";
+import { verifyAppLockPin } from "../lib/appLock";
+import AppLockModal from "../components/AppLockModal";
 import UnshareModal from "../components/UnshareModal";
 import CircularLoader from "../components/CircularLoader";
 
@@ -38,6 +41,16 @@ const Account = () => {
    const [unshareModalOpen, setUnshareModalOpen] = useState(false);
 
    const { isEditMode, toggleEditMode } = useEditMode();
+   const {
+      mobileSupported,
+      enabled: appLockEnabled,
+      enableLock,
+      disableLock,
+   } = useAppLockContext();
+   const [appLockModal, setAppLockModal] = useState({
+      open: false,
+      mode: "enable",
+   });
    const [canShare, setCanShare] = useState(null);
    const [savingSharePermission, setSavingSharePermission] = useState(false);
 
@@ -364,6 +377,43 @@ const Account = () => {
                         disabled={savingSharePermission}
                      />
                   </div>
+
+                  {mobileSupported && (
+                     <div className="border-line/60 space-y-2 border-t pt-4">
+                        <div className="flex items-center justify-between gap-2">
+                           <p
+                              id="app-lock-label"
+                              className="text-muted text-sm"
+                           >
+                              Require 4-digit PIN to open app on this device
+                           </p>
+                           <Switch
+                              checked={appLockEnabled}
+                              labelledBy="app-lock-label"
+                              onToggle={(nextValue) =>
+                                 setAppLockModal({
+                                    open: true,
+                                    mode: nextValue ? "enable" : "disable",
+                                 })
+                              }
+                           />
+                        </div>
+                        {appLockEnabled && (
+                           <button
+                              type="button"
+                              onClick={() =>
+                                 setAppLockModal({
+                                    open: true,
+                                    mode: "change",
+                                 })
+                              }
+                              className="text-brand text-xs font-medium hover:underline"
+                           >
+                              Change App Lock PIN
+                           </button>
+                        )}
+                     </div>
+                  )}
                </motion.div>
 
                <Divider className="my-5 md:my-6" />
@@ -569,6 +619,17 @@ const Account = () => {
                onCancel={() => setUnshareModalOpen(false)}
             />
          )}
+
+         <AppLockModal
+            open={appLockModal.open}
+            mode={appLockModal.mode}
+            onVerifyCurrent={(pin) => verifyAppLockPin(user?.uid, pin)}
+            onEnable={enableLock}
+            onDisable={disableLock}
+            onCancel={() =>
+               setAppLockModal((prev) => ({ ...prev, open: false }))
+            }
+         />
       </>
    );
 };
