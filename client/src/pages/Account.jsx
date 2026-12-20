@@ -21,7 +21,7 @@ import ShareModal from "./../components/ShareModal";
 import { toast } from "sonner";
 import { useEditMode } from "../context/EditModeContext";
 import { useAppLockContext } from "../hooks/useAppLock";
-import { verifyAppLockPin } from "../lib/appLock";
+import { APP_LOCK_TIMING_OPTIONS, verifyAppLockPin } from "../lib/appLock";
 import AppLockModal from "../components/AppLockModal";
 import UnshareModal from "../components/UnshareModal";
 import CircularLoader from "../components/CircularLoader";
@@ -44,6 +44,7 @@ const Account = () => {
    const {
       mobileSupported,
       enabled: appLockEnabled,
+      graceMs: appLockGraceMs,
       enableLock,
       disableLock,
    } = useAppLockContext();
@@ -398,20 +399,50 @@ const Account = () => {
                               }
                            />
                         </div>
-                        {appLockEnabled && (
-                           <button
-                              type="button"
-                              onClick={() =>
-                                 setAppLockModal({
-                                    open: true,
-                                    mode: "change",
-                                 })
-                              }
-                              className="text-brand text-xs font-medium hover:underline"
-                           >
-                              Change App Lock PIN
-                           </button>
-                        )}
+                        <AnimatePresence initial={false}>
+                           {appLockEnabled && (
+                              <motion.div
+                                 initial={
+                                    reduceMotion
+                                       ? false
+                                       : { opacity: 0, height: 0 }
+                                 }
+                                 animate={{ opacity: 1, height: "auto" }}
+                                 exit={
+                                    reduceMotion
+                                       ? { opacity: 0 }
+                                       : { opacity: 0, height: 0 }
+                                 }
+                                 transition={
+                                    reduceMotion
+                                       ? { duration: 0 }
+                                       : { duration: 0.2 }
+                                 }
+                                 className="flex flex-wrap items-center justify-between gap-2 overflow-hidden pt-1"
+                              >
+                                 <span className="text-muted text-xs">
+                                    Auto-lock:{" "}
+                                    <span className="text-light font-medium">
+                                       {APP_LOCK_TIMING_OPTIONS.find(
+                                          (o) => o.value === appLockGraceMs,
+                                       )?.label || "30 seconds"}
+                                    </span>
+                                 </span>
+                                 <button
+                                    type="button"
+                                    onClick={() =>
+                                       setAppLockModal({
+                                          open: true,
+                                          mode: "change",
+                                       })
+                                    }
+                                    className="text-brand text-xs font-medium hover:underline"
+                                 >
+                                    Change PIN / Timing
+                                 </button>
+                              </motion.div>
+                           )}
+                        </AnimatePresence>
                      </div>
                   )}
                </motion.div>
@@ -623,6 +654,7 @@ const Account = () => {
          <AppLockModal
             open={appLockModal.open}
             mode={appLockModal.mode}
+            initialGraceMs={appLockGraceMs}
             onVerifyCurrent={(pin) => verifyAppLockPin(user?.uid, pin)}
             onEnable={enableLock}
             onDisable={disableLock}

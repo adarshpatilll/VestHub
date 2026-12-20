@@ -7,7 +7,19 @@ const BASE_LOCKOUT_MS = 30000; // Base lockout duration in milliseconds (30 seco
 const MAX_LOCKOUT_MS = 300000; // Maximum lockout duration in milliseconds (5 minutes).
 
 export const PIN_LENGTH = 4; // Length of the PIN code in digits.
-export const BACKGROUND_LOCK_GRACE_MS = 30000; // Grace period in milliseconds before requiring the PIN after closing or backgrounding (30 seconds).
+export const BACKGROUND_LOCK_GRACE_MS = 30000; // Default grace period in milliseconds (30 seconds).
+export const APP_LOCK_TIMING_OPTIONS = [
+   { value: 0, label: "Immediately" },
+   { value: 10000, label: "10 seconds" },
+   { value: 30000, label: "30 seconds" },
+];
+
+export function normalizeAppLockGraceMs(value) {
+   const numeric = Number(value);
+   return APP_LOCK_TIMING_OPTIONS.some((opt) => opt.value === numeric)
+      ? numeric
+      : BACKGROUND_LOCK_GRACE_MS;
+}
 
 /**
  * Detect Android or iOS (including iPadOS reporting as MacIntel with touch).
@@ -107,6 +119,7 @@ export function readAppLockRecord(uid) {
          salt: parsed.salt,
          failedAttempts: Number(parsed.failedAttempts) || 0,
          lockedUntil: Number(parsed.lockedUntil) || 0,
+         graceMs: normalizeAppLockGraceMs(parsed.graceMs),
       };
    } catch {
       return null;
@@ -124,8 +137,17 @@ export function isAppLockEnabled(uid) {
    return Boolean(readAppLockRecord(uid));
 }
 
-// Save a new PIN for the app lock.
-export async function saveAppLockPin(uid, pin) {
+export function getAppLockGraceMs(uid) {
+   const record = readAppLockRecord(uid);
+   return record ? record.graceMs : BACKGROUND_LOCK_GRACE_MS;
+}
+
+// Save a new PIN and auto-lock timing for the app lock.
+export async function saveAppLockPin(
+   uid,
+   pin,
+   graceMs = BACKGROUND_LOCK_GRACE_MS,
+) {
    if (!uid) throw new Error("Missing user ID");
    if (!isValidPinFormat(pin)) {
       throw new Error(`PIN must be ${PIN_LENGTH} digits`);
@@ -142,6 +164,7 @@ export async function saveAppLockPin(uid, pin) {
       salt: bytesToHex(saltBytes),
       failedAttempts: 0,
       lockedUntil: 0,
+      graceMs: normalizeAppLockGraceMs(graceMs),
    });
 }
 
@@ -194,13 +217,13 @@ export function recordLastActive(uid) {
    }
 }
 
-export function isWithinUnlockGrace(uid) {
-   if (!uid) return false;
+export function isWithinUnlockGrace(uid, graceMs = BACKGROUND_LOCK_GRACE_MS) {
+   if (!uid || graceMs <= 0) return false;
    try {
       const raw = localStorage.getItem(`${LAST_ACTIVE_PREFIX}${uid}`);
       const lastActive = Number(raw);
       if (!Number.isFinite(lastActive) || lastActive <= 0) return false;
-      return Date.now() - lastActive < BACKGROUND_LOCK_GRACE_MS;
+      return Date.now() - lastActive < graceMs;
    } catch {
       return false;
    }

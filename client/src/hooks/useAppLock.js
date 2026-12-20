@@ -11,11 +11,13 @@ import {
    BACKGROUND_LOCK_GRACE_MS,
    clearAppLock,
    clearSessionUnlocked,
+   getAppLockGraceMs,
    isAppLockEnabled,
    isMobileOS,
    isSessionUnlocked,
    isWithinUnlockGrace,
    markSessionUnlocked,
+   normalizeAppLockGraceMs,
    recordLastActive,
    saveAppLockPin,
    verifyAppLockPin,
@@ -34,26 +36,30 @@ export function useAppLock(user) {
    const uid = user?.uid || null;
    const mobileSupported = isMobileOS();
    const [enabled, setEnabled] = useState(false);
+   const [graceMs, setGraceMs] = useState(BACKGROUND_LOCK_GRACE_MS);
    const [isLocked, setIsLocked] = useState(false);
    const hiddenAtRef = useRef(null);
 
    useEffect(() => {
       if (!uid || !mobileSupported) {
          setEnabled(false);
+         setGraceMs(BACKGROUND_LOCK_GRACE_MS);
          setIsLocked(false);
          return;
       }
 
       const active = isAppLockEnabled(uid);
+      const userGraceMs = getAppLockGraceMs(uid);
       setEnabled(active);
+      setGraceMs(userGraceMs);
 
       if (!active) {
          setIsLocked(false);
          return;
       }
 
-      // Keep unlocked across page refreshes or within 30s of closing/reopening.
-      if (isSessionUnlocked(uid) || isWithinUnlockGrace(uid)) {
+      // Keep unlocked across page refreshes or within user's configured grace period.
+      if (isSessionUnlocked(uid) || isWithinUnlockGrace(uid, userGraceMs)) {
          markSessionUnlocked(uid);
          setIsLocked(false);
       } else {
@@ -80,7 +86,7 @@ export function useAppLock(user) {
          ) {
             const elapsed = Date.now() - hiddenAtRef.current;
             hiddenAtRef.current = null;
-            if (elapsed >= BACKGROUND_LOCK_GRACE_MS) {
+            if (elapsed >= graceMs) {
                clearSessionUnlocked(uid);
                setIsLocked(true);
             } else {
@@ -98,7 +104,7 @@ export function useAppLock(user) {
          );
          window.removeEventListener("pagehide", handleHide);
       };
-   }, [uid, mobileSupported, enabled, isLocked]);
+   }, [uid, mobileSupported, enabled, graceMs, isLocked]);
 
    const unlock = useCallback(
       async (pin) => {
@@ -116,10 +122,12 @@ export function useAppLock(user) {
    );
 
    const enableLock = useCallback(
-      async (pin) => {
+      async (pin, nextGraceMs = BACKGROUND_LOCK_GRACE_MS) => {
          if (!uid) return;
-         await saveAppLockPin(uid, pin);
+         const normalized = normalizeAppLockGraceMs(nextGraceMs);
+         await saveAppLockPin(uid, pin, normalized);
          markSessionUnlocked(uid);
+         setGraceMs(normalized);
          setEnabled(true);
          setIsLocked(false);
       },
@@ -129,6 +137,7 @@ export function useAppLock(user) {
    const disableLock = useCallback(() => {
       if (!uid) return;
       clearAppLock(uid);
+      setGraceMs(BACKGROUND_LOCK_GRACE_MS);
       setEnabled(false);
       setIsLocked(false);
    }, [uid]);
@@ -136,6 +145,7 @@ export function useAppLock(user) {
    return {
       mobileSupported,
       enabled,
+      graceMs,
       isLocked,
       unlock,
       enableLock,

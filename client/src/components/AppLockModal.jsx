@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Loader2, LockKeyhole, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
-import { isValidPinFormat, PIN_LENGTH } from "../lib/appLock";
+import {
+   APP_LOCK_TIMING_OPTIONS,
+   BACKGROUND_LOCK_GRACE_MS,
+   isValidPinFormat,
+   PIN_LENGTH,
+} from "../lib/appLock";
 
 /**
  * Modal for enabling, changing, or disabling the mobile 4-digit App Lock PIN.
@@ -11,6 +16,7 @@ import { isValidPinFormat, PIN_LENGTH } from "../lib/appLock";
 export default function AppLockModal({
    open,
    mode = "enable",
+   initialGraceMs = BACKGROUND_LOCK_GRACE_MS,
    onVerifyCurrent,
    onEnable,
    onDisable,
@@ -19,6 +25,7 @@ export default function AppLockModal({
    const [currentPin, setCurrentPin] = useState("");
    const [newPin, setNewPin] = useState("");
    const [confirmPin, setConfirmPin] = useState("");
+   const [selectedGraceMs, setSelectedGraceMs] = useState(initialGraceMs);
    const [error, setError] = useState("");
    const [submitting, setSubmitting] = useState(false);
 
@@ -27,6 +34,7 @@ export default function AppLockModal({
       setCurrentPin("");
       setNewPin("");
       setConfirmPin("");
+      setSelectedGraceMs(initialGraceMs);
       setError("");
       setSubmitting(false);
 
@@ -35,7 +43,7 @@ export default function AppLockModal({
       };
       window.addEventListener("keydown", onKeyDown);
       return () => window.removeEventListener("keydown", onKeyDown);
-   }, [open, mode, submitting, onCancel]);
+   }, [open, mode, initialGraceMs, submitting, onCancel]);
 
    if (!open) return null;
 
@@ -94,7 +102,7 @@ export default function AppLockModal({
             return;
          }
 
-         await onEnable(newPin);
+         await onEnable(newPin, selectedGraceMs);
          toast.success(isChange ? "App Lock PIN updated" : "App Lock enabled");
          onCancel?.();
       } catch {
@@ -220,6 +228,31 @@ export default function AppLockModal({
                            placeholder="••••"
                            className="vh-input tracking-[0.4em]"
                         />
+                     </div>
+
+                     <div>
+                        <p className="text-muted mb-1.5 text-xs font-medium">
+                           Auto-lock after leaving or closing app
+                        </p>
+                        <div className="grid grid-cols-3 gap-2">
+                           {APP_LOCK_TIMING_OPTIONS.map((option) => {
+                              const active = selectedGraceMs === option.value;
+                              return (
+                                 <button
+                                    key={option.value}
+                                    type="button"
+                                    onClick={() =>
+                                       setSelectedGraceMs(option.value)
+                                    }
+                                    className={`rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+                                       active ? "vh-chip-active" : "vh-chip"
+                                    }`}
+                                 >
+                                    {option.label}
+                                 </button>
+                              );
+                           })}
+                        </div>
                      </div>
                   </>
                )}
