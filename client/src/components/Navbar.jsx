@@ -7,13 +7,14 @@ import {
    UsersRound,
    Settings,
    LogOut,
-   TrendingUp,
    PanelLeftClose,
    PanelLeftOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthContext } from "../context/AuthContext";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import VestHubLogo from "./VestHubLogo";
+import Tooltip from "./Tooltip";
 
 const links = [
    { to: "/", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -67,24 +68,20 @@ const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
             id="desktop-sidebar"
             className="border-line bg-nav fixed inset-y-0 left-0 z-40 hidden w-[var(--vh-sidebar-width)] flex-col overflow-x-hidden overflow-y-auto border-r px-4 py-6 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-in-out md:flex"
          >
-            <Link
-               to="/"
-               aria-label="VestHub home"
-               title={sidebarCollapsed ? "VestHub home" : undefined}
-               className="text-brand flex items-center gap-2.5 px-2 text-2xl font-bold tracking-tight"
+            <Tooltip
+               label="VestHub home"
+               side="right"
+               disabled={!sidebarCollapsed}
+               className="w-full"
             >
-               <span className="bg-brand/15 text-brand flex size-8 shrink-0 items-center justify-center rounded-xl">
-                  <TrendingUp size={18} strokeWidth={2.2} />
-               </span>
-               <span
-                  className={
-                     "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
-                     labelVisibility
-                  }
+               <Link
+                  to="/"
+                  aria-label="VestHub home"
+                  className="flex w-full items-center px-2"
                >
-                  VestHub
-               </span>
-            </Link>
+                  <VestHubLogo showWordmark={!sidebarCollapsed} />
+               </Link>
+            </Tooltip>
 
             <p
                aria-hidden={sidebarCollapsed}
@@ -101,64 +98,80 @@ const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
                aria-label="Main navigation"
             >
                {links.map(({ to, label, icon: Icon, exact }) => (
-                  <NavLink
+                  <Tooltip
                      key={to}
-                     to={to}
-                     end={exact}
-                     aria-label={label}
-                     title={sidebarCollapsed ? label : undefined}
-                     className={({ isActive }) =>
-                        "flex items-center gap-3 overflow-hidden rounded-xl px-[0.90625rem] py-3 text-sm font-medium transition-colors " +
-                        (isActive ||
-                        (to === "/funds/view-funds" &&
-                           pathname.startsWith("/funds/edit-funds"))
-                           ? "bg-brand-soft text-brand"
-                           : "text-muted hover:bg-surface-raised hover:text-light")
+                     label={label}
+                     side="right"
+                     disabled={!sidebarCollapsed}
+                     className="w-full"
+                  >
+                     <NavLink
+                        to={to}
+                        end={exact}
+                        aria-label={label}
+                        className={({ isActive }) =>
+                           "flex w-full items-center gap-3 overflow-hidden rounded-xl px-[0.90625rem] py-3 text-sm font-medium transition-colors " +
+                           (isActive ||
+                           (to === "/funds/view-funds" &&
+                              pathname.startsWith("/funds/edit-funds"))
+                              ? "bg-brand-soft text-brand"
+                              : "text-muted hover:bg-surface-raised hover:text-light")
+                        }
+                     >
+                        <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+                        <span
+                           className={
+                              "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
+                              labelVisibility
+                           }
+                        >
+                           {label}
+                        </span>
+                     </NavLink>
+                  </Tooltip>
+               ))}
+            </nav>
+
+            <div className="border-line mt-auto border-t pt-4">
+               <Tooltip
+                  label={user?.email || "Investor"}
+                  side="right"
+                  disabled={sidebarCollapsed}
+                  className="w-full"
+               >
+                  <p
+                     aria-hidden={sidebarCollapsed}
+                     className={
+                        "text-muted w-full truncate px-2 text-xs motion-safe:transition-opacity motion-safe:duration-200 " +
+                        labelVisibility
                      }
                   >
-                     <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+                     {user?.email || "Investor"}
+                  </p>
+               </Tooltip>
+               <Tooltip
+                  label="Sign out"
+                  side="right"
+                  disabled={!sidebarCollapsed}
+                  className="mt-3 w-full"
+               >
+                  <button
+                     type="button"
+                     onClick={logout}
+                     aria-label="Sign out"
+                     className="text-muted hover:bg-surface-raised hover:text-vh-red flex w-full items-center gap-3 overflow-hidden rounded-xl px-[0.90625rem] py-3 text-sm transition-colors"
+                  >
+                     <LogOut size={18} className="shrink-0" />
                      <span
                         className={
                            "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
                            labelVisibility
                         }
                      >
-                        {label}
+                        Sign out
                      </span>
-                  </NavLink>
-               ))}
-            </nav>
-
-            <div className="border-line mt-auto border-t pt-4">
-               <p
-                  aria-hidden={sidebarCollapsed}
-                  className={
-                     "text-muted truncate px-2 text-xs motion-safe:transition-opacity motion-safe:duration-200 " +
-                     labelVisibility
-                  }
-                  title={
-                     sidebarCollapsed ? undefined : user?.email || "Investor"
-                  }
-               >
-                  {user?.email || "Investor"}
-               </p>
-               <button
-                  type="button"
-                  onClick={logout}
-                  aria-label="Sign out"
-                  title={sidebarCollapsed ? "Sign out" : undefined}
-                  className="text-muted hover:bg-surface-raised hover:text-vh-red mt-3 flex w-full items-center gap-3 overflow-hidden rounded-xl px-[0.90625rem] py-3 text-sm transition-colors"
-               >
-                  <LogOut size={18} className="shrink-0" />
-                  <span
-                     className={
-                        "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-200 " +
-                        labelVisibility
-                     }
-                  >
-                     Sign out
-                  </span>
-               </button>
+                  </button>
+               </Tooltip>
             </div>
          </aside>
 
@@ -166,24 +179,25 @@ const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
          <header className="border-line bg-dark/95 fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b px-5 backdrop-blur-xl motion-safe:transition-[left] motion-safe:duration-300 motion-safe:ease-in-out md:left-[var(--vh-sidebar-width)] md:px-8">
             <Link
                to="/"
-               className="text-brand flex items-center gap-2 text-xl font-bold md:hidden"
+               aria-label="VestHub home"
+               className="flex items-center md:hidden"
             >
-               <TrendingUp size={18} strokeWidth={2.2} />
-               VestHub
+               <VestHubLogo compact />
             </Link>
 
             <div className="hidden min-w-0 items-center gap-4 md:flex">
-               <button
-                  type="button"
-                  aria-label={toggleLabel}
-                  title={toggleLabel}
-                  aria-expanded={!sidebarCollapsed}
-                  aria-controls="desktop-sidebar"
-                  onClick={onToggleSidebar}
-                  className="text-muted hover:bg-surface-raised hover:text-light grid size-9 shrink-0 place-items-center rounded-lg transition-colors"
-               >
-                  <SidebarToggleIcon size={18} aria-hidden="true" />
-               </button>
+               <Tooltip label={toggleLabel} side="bottom">
+                  <button
+                     type="button"
+                     aria-label={toggleLabel}
+                     aria-expanded={!sidebarCollapsed}
+                     aria-controls="desktop-sidebar"
+                     onClick={onToggleSidebar}
+                     className="text-muted hover:bg-surface-raised hover:text-light grid size-9 shrink-0 place-items-center rounded-lg transition-colors"
+                  >
+                     <SidebarToggleIcon size={18} aria-hidden="true" />
+                  </button>
+               </Tooltip>
                <span className="text-light/90 truncate text-sm font-medium">
                   {pageTitle}
                </span>
@@ -191,60 +205,65 @@ const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
 
             <div className="flex items-center gap-2 sm:gap-3">
                {/* Online Status */}
-               <span
-                  role="status"
-                  aria-live="polite"
-                  title={
+               <Tooltip
+                  label={
                      isOnline
                         ? "Connected to the internet"
                         : "You are offline — live portfolio data is unavailable"
                   }
-                  className={
-                     "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors " +
-                     (isOnline
-                        ? "border-positive/30 bg-positive/10 text-positive"
-                        : "border-negative/35 text-vh-red bg-red-500/15")
-                  }
+                  side="bottom"
                >
                   <span
-                     aria-hidden="true"
+                     role="status"
+                     aria-live="polite"
                      className={
-                        "size-1.5 rounded-full " +
-                        (isOnline ? "bg-positive" : "bg-negative")
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors " +
+                        (isOnline
+                           ? "border-positive/30 bg-positive/10 text-positive"
+                           : "border-negative/35 text-vh-red bg-red-500/15")
                      }
-                  />
-                  {isOnline ? "Online" : "Offline"}
-               </span>
+                  >
+                     <span
+                        aria-hidden="true"
+                        className={
+                           "size-1.5 rounded-full " +
+                           (isOnline ? "bg-positive" : "bg-negative")
+                        }
+                     />
+                     {isOnline ? "Online" : "Offline"}
+                  </span>
+               </Tooltip>
 
                {/* Account Link Avatar */}
-               <Link
-                  to="/account"
-                  className="hover:bg-surface-raised/70 flex items-center gap-3 rounded-full py-1 pr-1 pl-2 transition-colors"
-                  title="Account settings"
-                  aria-label="Account settings"
-               >
-                  <span className="text-muted hidden max-w-48 truncate text-xs sm:block">
-                     {user?.displayName || user?.email}
-                  </span>
-
-                  <span
-                     className="border-brand/25 bg-brand-soft text-brand flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xs font-bold"
-                     aria-hidden="true"
+               <Tooltip label="Account settings" side="bottom">
+                  <Link
+                     to="/account"
+                     className="hover:bg-surface-raised/70 flex items-center gap-3 rounded-full py-1 pr-1 pl-2 transition-colors"
+                     aria-label="Account settings"
                   >
-                     {showPhoto ? (
-                        <img
-                           src={photoURL}
-                           alt=""
-                           className="h-full w-full object-cover"
-                           onError={() => setFailedPhotoURL(photoURL)}
-                        />
-                     ) : (
-                        (user?.displayName || user?.email || "V")
-                           .slice(0, 2)
-                           .toUpperCase()
-                     )}
-                  </span>
-               </Link>
+                     <span className="text-muted hidden max-w-48 truncate text-xs sm:block">
+                        {user?.displayName || user?.email}
+                     </span>
+
+                     <span
+                        className="border-brand/25 bg-brand-soft text-brand flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xs font-bold"
+                        aria-hidden="true"
+                     >
+                        {showPhoto ? (
+                           <img
+                              src={photoURL}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              onError={() => setFailedPhotoURL(photoURL)}
+                           />
+                        ) : (
+                           (user?.displayName || user?.email || "V")
+                              .slice(0, 2)
+                              .toUpperCase()
+                        )}
+                     </span>
+                  </Link>
+               </Tooltip>
             </div>
          </header>
       </>
