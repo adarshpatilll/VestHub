@@ -1,5 +1,6 @@
 const HISTORY_DAYS = 40;
 const MAX_CODES_PER_REQUEST = 50;
+const HISTORY_TIMEOUT_MS = 15000;
 
 const parseNavDate = (value) => {
    if (value instanceof Date) {
@@ -95,10 +96,13 @@ const chunk = (values, size) => {
 };
 
 export const attachPeriodNavHistory = async (funds = []) => {
-   const fundsWithEmptyHistory = funds.map((fund) => ({
-      ...fund,
-      periodNavHistory: [],
-   }));
+   const preserveHistory = (list) =>
+      list.map((fund) => ({
+         ...fund,
+         periodNavHistory: Array.isArray(fund.periodNavHistory)
+            ? fund.periodNavHistory
+            : [],
+      }));
 
    const codes = [
       ...new Set(
@@ -108,11 +112,11 @@ export const attachPeriodNavHistory = async (funds = []) => {
       ),
    ];
 
-   if (codes.length === 0) return fundsWithEmptyHistory;
+   if (codes.length === 0) return preserveHistory(funds);
 
    try {
       const endpoint = getHistoryEndpoint();
-      if (!endpoint) return fundsWithEmptyHistory;
+      if (!endpoint) return preserveHistory(funds);
 
       const today = new Date();
       const toDate = new Date(
@@ -125,7 +129,7 @@ export const attachPeriodNavHistory = async (funds = []) => {
       const fromDate = new Date(toDate);
       fromDate.setUTCDate(fromDate.getUTCDate() - HISTORY_DAYS);
 
-      const responses = await Promise.all(
+      const settled = await Promise.allSettled(
          chunk(codes, MAX_CODES_PER_REQUEST).map(async (codeBatch) => {
             const url = new URL(endpoint);
             url.searchParams.set("codes", codeBatch.join(","));
@@ -133,7 +137,10 @@ export const attachPeriodNavHistory = async (funds = []) => {
             url.searchParams.set("to", toIsoDate(toDate));
 
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 5000);
+            const timer = setTimeout(
+               () => controller.abort(),
+               HISTORY_TIMEOUT_MS,
+            );
             let response;
             try {
                response = await fetch(url, { signal: controller.signal });
@@ -152,14 +159,34 @@ export const attachPeriodNavHistory = async (funds = []) => {
          }),
       );
 
-      const historyByCode = Object.assign({}, ...responses);
-      return funds.map((fund) => ({
-         ...fund,
-         periodNavHistory: historyByCode[String(fund.amfiCode)] || [],
-      }));
+      const historyByCode = {};
+      for (const outcome of settled) {
+         if (outcome.status === "fulfilled") {
+            Object.assign(historyByCode, outcome.value);
+         } else {
+            console.warn(
+               "Partial failure loading historical NAVs:",
+               outcome.reason,
+            );
+         }
+      }
+
+      return funds.map((fund) => {
+         const fetched = historyByCode[String(fund.amfiCode)];
+         const fallback = Array.isArray(fund.periodNavHistory)
+            ? fund.periodNavHistory
+            : [];
+         return {
+            ...fund,
+            periodNavHistory:
+               Array.isArray(fetched) && fetched.length > 0
+                  ? fetched
+                  : fallback,
+         };
+      });
    } catch (error) {
       console.warn("Could not load historical NAVs for period returns:", error);
-      return fundsWithEmptyHistory;
+      return preserveHistory(funds);
    }
 };
 

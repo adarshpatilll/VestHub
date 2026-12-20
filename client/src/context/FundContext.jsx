@@ -179,7 +179,7 @@ export const FundsProvider = ({ children }) => {
             const schemeChanged = String(oldFund?.amfiCode ?? "") !== String(updatedData.amfiCode ?? "");
             const history = schemeChanged
                ? (await attachPeriodNavHistory([persistedData]))[0].periodNavHistory
-               : periodNavHistory;
+               : (periodNavHistory ?? oldFund?.periodNavHistory ?? []);
 
             // set funds
             setFunds((prev) =>
@@ -261,6 +261,9 @@ export const FundsProvider = ({ children }) => {
    const refreshNav = useCallback(async () => {
       if (!funds.length) return;
 
+      const previousHistoryById = new Map(
+         funds.map((f) => [f.id, f.periodNavHistory || []]),
+      );
       const fundsWithoutTransientHistory = funds.map((fund) =>
          Object.fromEntries(
             Object.entries(fund).filter(([key]) => key !== "periodNavHistory"),
@@ -272,8 +275,12 @@ export const FundsProvider = ({ children }) => {
             saveToFirestore: true,
          },
       );
+      const withPreviousHistory = enriched.map((fund) => ({
+         ...fund,
+         periodNavHistory: previousHistoryById.get(fund.id) || [],
+      }));
 
-      setFunds(await attachPeriodNavHistory(enriched));
+      setFunds(await attachPeriodNavHistory(withPreviousHistory));
    }, [funds]);
 
    // Fetch Self funds also on user login
