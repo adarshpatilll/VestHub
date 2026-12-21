@@ -27,7 +27,7 @@ const money = (value) =>
 const HIDE_VALUES_STORAGE_KEY = "vh_hide_dashboard_values";
 
 const Home = () => {
-   const { funds = [], loading } = useFundsContext();
+   const { funds = [], loading, periodHistoryLoading = false } = useFundsContext();
    const { user } = useAuthContext();
    const [hideValues, setHideValues] = useState(() => {
       try {
@@ -65,18 +65,27 @@ const Home = () => {
    const pnl = totals.current - totals.invested;
    const returns = totals.invested > 0 ? (pnl / totals.invested) * 100 : 0;
 
-   // Aggregate 1-day change across funds with available history
+   // Aggregate 1-day change across eligible funds with available history
    const dayStats = funds.reduce(
       (acc, fund) => {
+         const hasValidCode = /^\d+$/.test(String(fund?.amfiCode ?? "").trim());
+         const hasValidNav = Number(fund?.nav) > 0 && Boolean(fund?.navDate);
+         if (hasValidCode && hasValidNav) {
+            acc.eligibleCount += 1;
+         }
+
          const perf = getPeriodPerformance(fund, "1D");
          if (perf && Number.isFinite(perf.amount)) {
             acc.amount += perf.amount;
-            acc.hasData = true;
+            acc.loadedCount += 1;
          }
          return acc;
       },
-      { amount: 0, hasData: false },
+      { amount: 0, eligibleCount: 0, loadedCount: 0 },
    );
+   const hasDayData = dayStats.loadedCount > 0;
+   const isPartialDayData =
+      hasDayData && dayStats.loadedCount < dayStats.eligibleCount;
 
    const categories = getAllocation(funds);
 
@@ -223,9 +232,16 @@ const Home = () => {
                      </span>
 
                      {/* Day Stats */}
-                     {dayStats.hasData && !loading && (
+                     {!loading && periodHistoryLoading && funds.length > 0 && (
                         <span className="border-line bg-surface-raised/80 text-muted rounded-xl border px-3 py-1.5 text-xs tabular-nums">
-                           1D:{" "}
+                           1D: Loading...
+                        </span>
+                     )}
+                     {!loading && !periodHistoryLoading && hasDayData && (
+                        <span className="border-line bg-surface-raised/80 text-muted rounded-xl border px-3 py-1.5 text-xs tabular-nums">
+                           {isPartialDayData
+                              ? `1D (partial: ${dayStats.loadedCount}/${dayStats.eligibleCount}): `
+                              : "1D: "}
                            <span
                               className={
                                  dayStats.amount >= 0

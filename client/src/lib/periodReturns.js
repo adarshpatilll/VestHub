@@ -1,6 +1,7 @@
 const HISTORY_DAYS = 40;
 const MAX_CODES_PER_REQUEST = 50;
-const HISTORY_TIMEOUT_MS = 15000;
+const HISTORY_TIMEOUT_MS = 35000;
+const HISTORY_MAX_RETRIES = 1;
 
 const parseNavDate = (value) => {
    if (value instanceof Date) {
@@ -95,6 +96,41 @@ const chunk = (values, size) => {
    return chunks;
 };
 
+const isRetryableError = (error) =>
+   error?.name === "AbortError" ||
+   (typeof error?.status === "number" && error.status >= 500);
+
+const fetchHistoryBatch = async (url) => {
+   let lastError;
+   for (let attempt = 0; attempt <= HISTORY_MAX_RETRIES; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), HISTORY_TIMEOUT_MS);
+      try {
+         const response = await fetch(url, { signal: controller.signal });
+         if (!response.ok) {
+            const error = new Error(`History API returned ${response.status}`);
+            error.status = response.status;
+            throw error;
+         }
+
+         const result = await response.json();
+         if (!result?.data || typeof result.data !== "object") {
+            throw new Error("History API returned an invalid response");
+         }
+         return result.data;
+      } catch (error) {
+         lastError = error;
+         if (attempt < HISTORY_MAX_RETRIES && isRetryableError(error)) {
+            continue;
+         }
+         throw error;
+      } finally {
+         clearTimeout(timer);
+      }
+   }
+   throw lastError;
+};
+
 export const attachPeriodNavHistory = async (funds = []) => {
    const preserveHistory = (list) =>
       list.map((fund) => ({
@@ -110,7 +146,7 @@ export const attachPeriodNavHistory = async (funds = []) => {
             .map((fund) => String(fund.amfiCode ?? "").trim())
             .filter((code) => /^\d+$/.test(code)),
       ),
-   ];
+   ].sort();
 
    if (codes.length === 0) return preserveHistory(funds);
 
@@ -135,27 +171,7 @@ export const attachPeriodNavHistory = async (funds = []) => {
             url.searchParams.set("codes", codeBatch.join(","));
             url.searchParams.set("from", toIsoDate(fromDate));
             url.searchParams.set("to", toIsoDate(toDate));
-
-            const controller = new AbortController();
-            const timer = setTimeout(
-               () => controller.abort(),
-               HISTORY_TIMEOUT_MS,
-            );
-            let response;
-            try {
-               response = await fetch(url, { signal: controller.signal });
-            } finally {
-               clearTimeout(timer);
-            }
-            if (!response.ok) {
-               throw new Error(`History API returned ${response.status}`);
-            }
-
-            const result = await response.json();
-            if (!result?.data || typeof result.data !== "object") {
-               throw new Error("History API returned an invalid response");
-            }
-            return result.data;
+            return fetchHistoryBatch(url);
          }),
       );
 

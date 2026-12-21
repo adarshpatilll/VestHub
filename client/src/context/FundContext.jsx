@@ -37,6 +37,7 @@ export const FundsProvider = ({ children }) => {
    const [categories, setCategories] = useState([]);
 
    const [fundsLoading, setFundsLoading] = useState(true);
+   const [periodHistoryLoading, setPeriodHistoryLoading] = useState(false);
    const [schemesDataLoading, setSchemesDataLoading] = useState(false);
    const [categoriesLoading, setCategoriesLoading] = useState(false);
    const [mutating, setMutating] = useState(false);
@@ -52,6 +53,7 @@ export const FundsProvider = ({ children }) => {
 
    const fetchFunds = async () => {
       setFundsLoading(true);
+      setPeriodHistoryLoading(true);
       try {
          const data = await getFunds();
          setFunds(data);
@@ -68,6 +70,7 @@ export const FundsProvider = ({ children }) => {
          setError(err.message);
       } finally {
          setFundsLoading(false);
+         setPeriodHistoryLoading(false);
       }
    };
 
@@ -261,26 +264,31 @@ export const FundsProvider = ({ children }) => {
    const refreshNav = useCallback(async () => {
       if (!funds.length) return;
 
-      const previousHistoryById = new Map(
-         funds.map((f) => [f.id, f.periodNavHistory || []]),
-      );
-      const fundsWithoutTransientHistory = funds.map((fund) =>
-         Object.fromEntries(
-            Object.entries(fund).filter(([key]) => key !== "periodNavHistory"),
-         ),
-      );
-      const enriched = await updateUserFundsWithLatestNav(
-         fundsWithoutTransientHistory,
-         {
-            saveToFirestore: true,
-         },
-      );
-      const withPreviousHistory = enriched.map((fund) => ({
-         ...fund,
-         periodNavHistory: previousHistoryById.get(fund.id) || [],
-      }));
+      setPeriodHistoryLoading(true);
+      try {
+         const previousHistoryById = new Map(
+            funds.map((f) => [f.id, f.periodNavHistory || []]),
+         );
+         const fundsWithoutTransientHistory = funds.map((fund) =>
+            Object.fromEntries(
+               Object.entries(fund).filter(([key]) => key !== "periodNavHistory"),
+            ),
+         );
+         const enriched = await updateUserFundsWithLatestNav(
+            fundsWithoutTransientHistory,
+            {
+               saveToFirestore: true,
+            },
+         );
+         const withPreviousHistory = enriched.map((fund) => ({
+            ...fund,
+            periodNavHistory: previousHistoryById.get(fund.id) || [],
+         }));
 
-      setFunds(await attachPeriodNavHistory(withPreviousHistory));
+         setFunds(await attachPeriodNavHistory(withPreviousHistory));
+      } finally {
+         setPeriodHistoryLoading(false);
+      }
    }, [funds]);
 
    // Fetch Self funds also on user login
@@ -292,6 +300,7 @@ export const FundsProvider = ({ children }) => {
          setCategories([]);
          setSharedFunds({});
          setFundsLoading(false);
+         setPeriodHistoryLoading(false);
          setLoading(false);
       }
    }, [user]);
@@ -331,6 +340,7 @@ export const FundsProvider = ({ children }) => {
             categories,
             loading,
             fundsLoading,
+            periodHistoryLoading,
             schemesDataLoading,
             categoriesLoading,
             mutating,
