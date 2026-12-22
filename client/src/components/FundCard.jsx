@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { LineChart, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { getPeriodPerformance } from "../lib/periodReturns";
@@ -71,11 +72,11 @@ const FundCard = ({
                               <button
                                  type="button"
                                  onClick={() => setChartFund(fund)}
-                                 title="Open 1M NAV terminal"
+                                 title="Open NAV chart"
                                  className="vh-chip hover:border-brand/40 hover:text-light inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-xs transition-colors"
                               >
                                  <LineChart size={13} />
-                                 <span>1M Chart</span>
+                                 <span>Chart</span>
                               </button>
                            )}
                      </div>
@@ -250,12 +251,15 @@ const FundCard = ({
             />
          )}
 
-         {chartFund && (
-            <NavTerminalModal
-               fund={chartFund}
-               onClose={() => setChartFund(null)}
-            />
-         )}
+         <AnimatePresence>
+            {chartFund && (
+               <NavTerminalModal
+                  key={chartFund.id || chartFund.amfiCode}
+                  fund={chartFund}
+                  onClose={() => setChartFund(null)}
+               />
+            )}
+         </AnimatePresence>
       </>
    );
 };

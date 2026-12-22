@@ -73,7 +73,7 @@ export default function StartupGate({ children, loading }) {
                )}
             </section>
          )}
-         <div hidden={starting}>{children}</div>
+         {!starting && children}
       </>
    );
 }

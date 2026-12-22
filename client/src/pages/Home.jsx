@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
    WalletCards,
    TrendingUp,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 import { useFundsContext } from "../context/FundContext";
 import { useAuthContext } from "../context/AuthContext";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 import FundCard from "../components/FundCard";
 import SpoilerValue from "../components/SpoilerValue";
@@ -27,8 +29,22 @@ const money = (value) =>
 const HIDE_VALUES_STORAGE_KEY = "vh_hide_dashboard_values";
 
 const Home = () => {
-   const { funds = [], loading, periodHistoryLoading = false } = useFundsContext();
+   const {
+      funds = [],
+      loading,
+      periodHistoryLoading = false,
+   } = useFundsContext();
    const { user } = useAuthContext();
+   const reduceMotion = usePrefersReducedMotion();
+   const ease = [0.22, 1, 0.36, 1];
+   const fadeUp = (delay = 0) =>
+      reduceMotion
+         ? {}
+         : {
+              initial: { opacity: 0, y: 12 },
+              animate: { opacity: 1, y: 0 },
+              transition: { duration: 0.28, delay, ease },
+           };
    const [hideValues, setHideValues] = useState(() => {
       try {
          return window.localStorage.getItem(HIDE_VALUES_STORAGE_KEY) === "true";
@@ -130,7 +146,10 @@ const Home = () => {
    return (
       <div className="space-y-7">
          {/* Header */}
-         <div className="flex flex-wrap items-start justify-between gap-4">
+         <motion.div
+            {...fadeUp(0)}
+            className="flex flex-wrap items-start justify-between gap-4"
+         >
             {/* Hero Details */}
             <div>
                <p className="vh-label mb-2">Portfolio overview</p>
@@ -168,12 +187,15 @@ const Home = () => {
                   <CirclePlus size={17} /> Add fund
                </Link>
             </div> */}
-         </div>
+         </motion.div>
 
          {/* Portfolio Stats */}
          <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(270px,1fr)]">
             {/* Current Portfolio Value */}
-            <section className="vh-panel relative flex flex-col justify-between overflow-hidden p-6 sm:p-8">
+            <motion.section
+               {...fadeUp(0.05)}
+               className="vh-panel relative flex flex-col justify-between overflow-hidden p-6 sm:p-8"
+            >
                {/* Background shape */}
                {/* <div className="bg-brand/8 pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full blur-3xl" /> */}
 
@@ -261,10 +283,10 @@ const Home = () => {
                <p className="text-muted mt-7 text-xs">
                   Based on the latest available NAV for each fund
                </p>
-            </section>
+            </motion.section>
 
             {/* Allocation */}
-            <section className="vh-panel p-6">
+            <motion.section {...fadeUp(0.1)} className="vh-panel p-6">
                <h2 className="text-lg font-semibold">Allocation</h2>
                <p className="text-muted mt-1 text-xs">
                   All categories · by current value
@@ -310,8 +332,19 @@ const Home = () => {
                                  </SpoilerValue>
                               </p>
                               <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
-                                 <div
-                                    className="h-full rounded-full transition-all duration-300"
+                                 <motion.div
+                                    initial={
+                                       reduceMotion ? false : { scaleX: 0 }
+                                    }
+                                    animate={{ scaleX: 1 }}
+                                    transition={{
+                                       duration: reduceMotion ? 0 : 0.45,
+                                       delay: reduceMotion
+                                          ? 0
+                                          : 0.12 + index * 0.04,
+                                       ease,
+                                    }}
+                                    className="h-full origin-left rounded-full"
                                     style={{
                                        width: Math.min(100, share) + "%",
                                        backgroundColor:
@@ -328,13 +361,15 @@ const Home = () => {
                      </p>
                   )}
                </div>
-            </section>
+            </motion.section>
          </div>
 
          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {stats.map(({ label, value, icon: Icon, tone, maskable }) => (
-               <div
+            {stats.map(({ label, value, icon: Icon, tone, maskable }, idx) => (
+               <motion.div
                   key={label}
+                  {...fadeUp(0.14 + idx * 0.04)}
+                  whileHover={reduceMotion ? undefined : { y: -2 }}
                   className="vh-panel hover:border-line/80 flex min-h-28 flex-col justify-between p-5 transition-colors"
                >
                   <div className="flex items-center justify-between">
@@ -359,11 +394,11 @@ const Home = () => {
                         )}
                      </p>
                   )}
-               </div>
+               </motion.div>
             ))}
          </div>
 
-         <section>
+         <motion.section {...fadeUp(0.22)}>
             <div className="mb-4 flex items-center justify-between">
                <div>
                   <h2 className="vh-heading text-xl">Your funds</h2>
@@ -403,7 +438,7 @@ const Home = () => {
                   </Link>
                </div>
             )}
-         </section>
+         </motion.section>
       </div>
    );
 };

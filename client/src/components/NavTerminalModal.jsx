@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
    createChart,
    CandlestickSeries,
@@ -19,6 +20,7 @@ import {
    Loader2,
 } from "lucide-react";
 import { useTheme } from "../context/useTheme";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import {
    fetchExtendedNavHistory,
    getPeriodPerformance,
@@ -120,8 +122,7 @@ const buildCandles = (fund, timeframe, referenceDate) => {
    if (sorted.length === 0) return [];
 
    const cutoff =
-      referenceDate ||
-      getCutoffIso(sorted[sorted.length - 1].time, timeframe);
+      referenceDate || getCutoffIso(sorted[sorted.length - 1].time, timeframe);
    const cutoffIndex = sorted.findIndex((point) => point.time >= cutoff);
    const windowStart = cutoffIndex > 0 ? cutoffIndex : 0;
 
@@ -194,6 +195,7 @@ const formatMoney = (value) =>
  */
 const NavTerminalModal = ({ fund, onClose }) => {
    const { theme } = useTheme();
+   const reduceMotion = usePrefersReducedMotion();
    const containerRef = useRef(null);
    const chartRef = useRef(null);
    const seriesRef = useRef(null);
@@ -620,16 +622,27 @@ const NavTerminalModal = ({ fund, onClose }) => {
    const measurePositive = (measurement?.navDiff ?? 0) >= 0;
 
    return (
-      <div
+      <motion.div
+         initial={reduceMotion ? false : { opacity: 0 }}
+         animate={{ opacity: 1 }}
+         exit={reduceMotion ? undefined : { opacity: 0 }}
+         transition={{ duration: reduceMotion ? 0 : 0.18 }}
          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
          onClick={onClose}
       >
-         <div
+         <motion.div
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 10 }}
+            transition={{
+               duration: reduceMotion ? 0 : 0.22,
+               ease: [0.22, 1, 0.36, 1],
+            }}
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-labelledby="nav-terminal-title"
-            className="vh-panel relative max-h-[92vh] w-full max-w-4xl overflow-x-hidden overflow-y-auto shadow-2xl [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            className="vh-panel relative max-h-[92vh] w-full max-w-4xl overflow-x-hidden overflow-y-auto shadow-2xl [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
          >
             {/* Sticky Header */}
             <div className="border-line bg-surface/95 sticky top-0 z-20 flex items-start justify-between gap-3 border-b px-4 pt-4 pb-3 backdrop-blur-md sm:px-6 sm:pt-5 sm:pb-4">
@@ -856,8 +869,11 @@ const NavTerminalModal = ({ fund, onClose }) => {
                   {/* Chart Area + Loading & Measure Overlays */}
                   <div className="relative min-w-0 flex-1">
                      {historyLoading && (
-                        <div className="bg-surface/70 absolute inset-0 z-20 flex items-center justify-center gap-2 text-xs text-light backdrop-blur-xs">
-                           <Loader2 size={16} className="text-brand animate-spin" />
+                        <div className="bg-surface/70 text-light absolute inset-0 z-20 flex items-center justify-center gap-2 text-xs backdrop-blur-xs">
+                           <Loader2
+                              size={16}
+                              className="text-brand animate-spin"
+                           />
                            <span>Loading {timeframe} NAV history...</span>
                         </div>
                      )}
@@ -935,7 +951,7 @@ const NavTerminalModal = ({ fund, onClose }) => {
                                        }px`,
                                     }}
                                     className={
-                                       "pointer-events-auto absolute -translate-x-1/2 rounded-lg px-3 py-1.5 text-center text-[11px] leading-snug text-white shadow-lg tabular-nums " +
+                                       "pointer-events-auto absolute -translate-x-1/2 rounded-lg px-3 py-1.5 text-center text-[11px] leading-snug text-white tabular-nums shadow-lg " +
                                        (measurePositive
                                           ? "bg-emerald-600/95"
                                           : "bg-rose-600/95")
@@ -1012,9 +1028,7 @@ const NavTerminalModal = ({ fund, onClose }) => {
                         </dd>
                      </div>
                      <div className="border-line bg-surface-raised/60 rounded-xl border p-3">
-                        <dt className="text-muted text-xs">
-                           {timeframe} High
-                        </dt>
+                        <dt className="text-muted text-xs">{timeframe} High</dt>
                         <dd className="text-light mt-1 font-medium tabular-nums">
                            {formatNav(stats.high)}
                            {hasUnits && (
@@ -1047,8 +1061,8 @@ const NavTerminalModal = ({ fund, onClose }) => {
                   </dl>
                )}
             </div>
-         </div>
-      </div>
+         </motion.div>
+      </motion.div>
    );
 };
 

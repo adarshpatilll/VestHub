@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
    Plus,
    Search,
@@ -19,6 +20,7 @@ import { useFundsContext } from "../context/FundContext";
 import { useEditMode } from "../context/EditModeContext";
 import { useAuthContext } from "../context/AuthContext";
 import SelectDropdown from "./SelectDropdown";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 const money = (value) =>
    "₹" +
@@ -41,6 +43,16 @@ const FundCollection = ({ editMode = false }) => {
    const [sortBy, setSortBy] = useState("value-desc");
    const [selectedFund, setSelectedFund] = useState(null);
    const [refreshing, setRefreshing] = useState(false);
+   const reduceMotion = usePrefersReducedMotion();
+   const ease = [0.22, 1, 0.36, 1];
+   const fadeUp = (delay = 0) =>
+      reduceMotion
+         ? {}
+         : {
+              initial: { opacity: 0, y: 12 },
+              animate: { opacity: 1, y: 0 },
+              transition: { duration: 0.26, delay, ease },
+           };
    const { isEditMode: editSwitch } = useEditMode();
    const {
       funds,
@@ -130,7 +142,10 @@ const FundCollection = ({ editMode = false }) => {
 
    return (
       <div className="mx-auto max-w-7xl space-y-6">
-         <header className="flex flex-wrap items-end justify-between gap-4">
+         <motion.header
+            {...fadeUp(0)}
+            className="flex flex-wrap items-end justify-between gap-4"
+         >
             <div>
                <p className="vh-label mb-2">PORTFOLIO / FUNDS</p>
                <h1 className="vh-heading">
@@ -188,11 +203,14 @@ const FundCollection = ({ editMode = false }) => {
                   <Plus size={17} /> Add fund
                </Link> */}
             </div>
-         </header>
+         </motion.header>
 
          {/* Edit mode lock warning */}
          {editMode && !editSwitch && (
-            <div className="border-brand/30 bg-brand/10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm">
+            <motion.div
+               {...fadeUp(0.04)}
+               className="border-brand/30 bg-brand/10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm"
+            >
                <div className="text-light flex items-center gap-2.5">
                   <Lock size={16} className="text-brand shrink-0" />
                   <span>
@@ -206,11 +224,11 @@ const FundCollection = ({ editMode = false }) => {
                >
                   Open Account settings
                </Link>
-            </div>
+            </motion.div>
          )}
 
          {/* Search and sort controls */}
-         <div className="vh-panel space-y-4 p-4 sm:p-5">
+         <motion.div {...fadeUp(0.06)} className="vh-panel space-y-4 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row">
                {/* Search input */}
                <div className="relative flex-1">
@@ -285,7 +303,7 @@ const FundCollection = ({ editMode = false }) => {
                   ))}
                </div>
             </div>
-         </div>
+         </motion.div>
 
          {loading ? (
             <div className="vh-fund-grid">
@@ -294,7 +312,7 @@ const FundCollection = ({ editMode = false }) => {
                ))}
             </div>
          ) : filteredFunds.length ? (
-            <>
+            <motion.div {...fadeUp(0.1)} className="space-y-6">
                {/* Summary Cards only for non-special users */}
                {!specialUser && (
                   <div className="border-line bg-surface/60 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm">
@@ -343,7 +361,7 @@ const FundCollection = ({ editMode = false }) => {
                   setActiveCategory={setActiveCategory}
                   onEdit={setSelectedFund}
                />
-            </>
+            </motion.div>
          ) : (
             <div className="vh-panel py-16 text-center">
                <p className="text-vh-text text-lg font-semibold">
