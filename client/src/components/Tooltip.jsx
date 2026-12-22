@@ -6,6 +6,11 @@ import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 const HOVER_OPEN_DELAY_MS = 320;
 const FOCUS_OPEN_DELAY_MS = 120;
 
+const supportsHoverPointer = () =>
+   typeof window !== "undefined" &&
+   typeof window.matchMedia === "function" &&
+   window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 /**
  * Sleek theme-aware tooltip rendered in a portal with smooth enter/exit
  * animation and hover delay so quick pointer sweeps don't flash it.
@@ -56,7 +61,7 @@ export default function Tooltip({
 
    const scheduleShow = (delay) => {
       clearPendingTimer();
-      if (disabled || !label) return;
+      if (disabled || !label || !supportsHoverPointer()) return;
       timerRef.current = window.setTimeout(() => {
          timerRef.current = null;
          updatePosition();
@@ -98,7 +103,11 @@ export default function Tooltip({
          ref={triggerRef}
          onMouseEnter={() => scheduleShow(HOVER_OPEN_DELAY_MS)}
          onMouseLeave={hide}
-         onFocus={() => scheduleShow(FOCUS_OPEN_DELAY_MS)}
+         onFocus={(e) => {
+            if (e.target?.matches?.(":focus-visible")) {
+               scheduleShow(FOCUS_OPEN_DELAY_MS);
+            }
+         }}
          onBlur={hide}
          className={`inline-flex ${className}`}
       >

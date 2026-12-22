@@ -17,6 +17,7 @@ import {
    editFund,
    deleteFund,
    fetchAllDataFromApi,
+   getSendersWhoSharedWithMe,
 } from "../firebase/data";
 // Import utility functions to update funds with latest NAV
 import {
@@ -32,6 +33,7 @@ const FundsContext = createContext();
 export const FundsProvider = ({ children }) => {
    const [funds, setFunds] = useState([]);
    const [sharedFunds, setSharedFunds] = useState({});
+   const [hasSharedSenders, setHasSharedSenders] = useState(false);
 
    const [schemesData, setSchemesData] = useState([]);
    const [categories, setCategories] = useState([]);
@@ -291,18 +293,34 @@ export const FundsProvider = ({ children }) => {
       }
    }, [funds]);
 
-   // Fetch Self funds also on user login
+   // Fetch Self funds and check shared-fund senders on user login
    useEffect(() => {
+      let cancelled = false;
       if (user) {
          fetchFunds();
+         getSendersWhoSharedWithMe()
+            .then((senders) => {
+               if (!cancelled) {
+                  setHasSharedSenders(
+                     Array.isArray(senders) && senders.length > 0,
+                  );
+               }
+            })
+            .catch(() => {
+               if (!cancelled) setHasSharedSenders(false);
+            });
       } else {
          setFunds([]);
          setCategories([]);
          setSharedFunds({});
+         setHasSharedSenders(false);
          setFundsLoading(false);
          setPeriodHistoryLoading(false);
          setLoading(false);
       }
+      return () => {
+         cancelled = true;
+      };
    }, [user]);
 
    // Fetch shared funds when isFetchSharedFunds is true (/shared-funds === true)
@@ -336,6 +354,7 @@ export const FundsProvider = ({ children }) => {
          value={{
             funds,
             sharedFunds,
+            hasSharedSenders,
             schemesData,
             categories,
             loading,

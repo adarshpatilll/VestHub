@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthContext } from "../context/AuthContext";
+import { useFundsContext } from "../context/FundContext";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import VestHubLogo from "./VestHubLogo";
 import Tooltip from "./Tooltip";
@@ -39,7 +40,11 @@ const routeTitles = [
 
 const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
    const { user, logoutUser } = useAuthContext();
+   const { hasSharedSenders } = useFundsContext();
    const { pathname } = useLocation();
+   const visibleLinks = hasSharedSenders
+      ? links
+      : links.filter((link) => link.to !== "/funds/shared-funds");
    const isOnline = useOnlineStatus();
    const [failedPhotoURL, setFailedPhotoURL] = useState(null);
    const photoURL = user?.photoURL;
@@ -97,7 +102,7 @@ const Navbar = ({ sidebarCollapsed, onToggleSidebar }) => {
                className="mt-8 flex flex-col gap-1"
                aria-label="Main navigation"
             >
-               {links.map(({ to, label, icon: Icon, exact }) => (
+               {visibleLinks.map(({ to, label, icon: Icon, exact }) => (
                   <Tooltip
                      key={to}
                      label={label}

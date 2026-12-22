@@ -62,6 +62,7 @@ const FundCollection = ({ editMode = false }) => {
       edit,
       schemesData,
       setIsFetchSchemesData,
+      hasSharedSenders,
       refreshNav,
    } = useFundsContext();
 
@@ -188,12 +189,14 @@ const FundCollection = ({ editMode = false }) => {
                </Link>
 
                {/* Shared funds button */}
-               <Link
-                  to="/funds/shared-funds"
-                  className="vh-chip hover:text-light text-sm transition-colors"
-               >
-                  Shared funds
-               </Link>
+               {hasSharedSenders && (
+                  <Link
+                     to="/funds/shared-funds"
+                     className="vh-chip hover:text-light text-sm transition-colors"
+                  >
+                     Shared funds
+                  </Link>
+               )}
 
                {/* Add fund button */}
                {/* <Link
