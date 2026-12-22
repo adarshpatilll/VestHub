@@ -1,8 +1,31 @@
+/**
+ * Configuration constants for historical NAV fetching.
+ *
+ * - HISTORY_DAYS: Kitne din peeche tak ka historical NAV data fetch karna hai.
+ *   40 days rakha hai taaki 1M (28–31 days) + weekends/holidays ke baad bhi
+ *   reference NAV mil sake. (Max 90 days allowed by MyNAV /api/history; badhane
+ *   par AMFI report download slow hoga, kam karne par 1M return null ho sakta hai.)
+ * - MAX_CODES_PER_REQUEST: Ek API call me max kitne AMFI scheme codes bhejne hain.
+ *   MyNAV /api/history max 50 allow karta hai; isse zyada rakhne par 400 error aayega.
+ * - HISTORY_TIMEOUT_MS: Har fetch attempt ka client-side abort timeout (ms).
+ *   Cold AMFI fetch ~19s le sakta hai, isliye 35000ms (35s) rakha hai.
+ * - HISTORY_MAX_RETRIES: AbortError ya 5xx error pe kitni baar auto-retry karna hai.
+ *   1 means total 2 attempts (1 initial + 1 retry).
+ */
 const HISTORY_DAYS = 40;
 const MAX_CODES_PER_REQUEST = 50;
 const HISTORY_TIMEOUT_MS = 35000;
 const HISTORY_MAX_RETRIES = 1;
 
+/**
+ * Normalizes any supported date input (Date, Firestore Timestamp, ISO string,
+ * or AMFI string like "18-Dec-2026") into a UTC midnight Date object.
+ *
+ * Example:
+ * - "18-Dec-2026" -> Date(2026-12-18T00:00:00.000Z)
+ * - "2026-12-18"  -> Date(2026-12-18T00:00:00.000Z)
+ * UTC midnight use karne se IST/timezone shift ki wajah se date 1 din aage-peeche nahi hoti.
+ */
 const parseNavDate = (value) => {
    if (value instanceof Date) {
       return Number.isNaN(value.getTime())
@@ -12,6 +35,7 @@ const parseNavDate = (value) => {
            );
    }
 
+   // Support Firestore Timestamp objects ({ toDate() })
    if (value && typeof value.toDate === "function") {
       return parseNavDate(value.toDate());
    }
@@ -64,8 +88,16 @@ const parseNavDate = (value) => {
         );
 };
 
+// Converts a UTC Date into "YYYY-MM-DD" string for safe lexicographical comparison.
 const toIsoDate = (date) => date.toISOString().slice(0, 10);
 
+/**
+ * Resolves the MyNAV /api/history endpoint URL.
+ * Priority:
+ * 1. Explicit VITE_NAV_HISTORY_API env var (if set).
+ * 2. Derived from VITE_NAV_DATA_API (replacing /getList with /history).
+ * Agar dono env vars missing hon toh null return hota hai aur period returns skip ho jate hain.
+ */
 const getHistoryEndpoint = () => {
    const explicitHistoryUrl = import.meta.env.VITE_NAV_HISTORY_API;
    if (explicitHistoryUrl) return new URL(explicitHistoryUrl);
@@ -88,6 +120,7 @@ const getHistoryEndpoint = () => {
    return url;
 };
 
+// Splits an array into fixed-size batches (e.g. 75 codes -> [50, 25]).
 const chunk = (values, size) => {
    const chunks = [];
    for (let index = 0; index < values.length; index += size) {
@@ -96,10 +129,16 @@ const chunk = (values, size) => {
    return chunks;
 };
 
+// Only timeout (AbortError) or server errors (5xx) are retried; 4xx client errors fail immediately.
 const isRetryableError = (error) =>
    error?.name === "AbortError" ||
    (typeof error?.status === "number" && error.status >= 500);
 
+/**
+ * Fetches one batch of scheme codes from MyNAV /api/history with timeout + retry.
+ * Agar pehla attempt 35s pe abort ho ya 502/504 de, toh 1 retry karta hai (tab tak
+ * Lambda/CDN warm ho chuka hota hai).
+ */
 const fetchHistoryBatch = async (url) => {
    let lastError;
    for (let attempt = 0; attempt <= HISTORY_MAX_RETRIES; attempt++) {
@@ -131,6 +170,14 @@ const fetchHistoryBatch = async (url) => {
    throw lastError;
 };
 
+/**
+ * Fetches last HISTORY_DAYS of NAVs for all funds and attaches `periodNavHistory`
+ * in-memory (without persisting to Firestore).
+ *
+ * - `codes` ko `.sort()` kiya jata hai taaki same portfolio hamesha same URL banaye
+ *   aur Vercel Edge CDN cache hit ho sake.
+ * - Agar koi batch fail ho jaye, toh existing `fund.periodNavHistory` fallback preserve hota hai.
+ */
 export const attachPeriodNavHistory = async (funds = []) => {
    const preserveHistory = (list) =>
       list.map((fund) => ({
@@ -206,6 +253,65 @@ export const attachPeriodNavHistory = async (funds = []) => {
    }
 };
 
+// In-memory cache for lazy-loaded extended chart histories (3M / 1Y) per scheme code.
+const extendedHistoryCache = new Map();
+
+/**
+ * Lazily fetches extended NAV history (e.g. 105 days for 3M, 380 days for 1Y)
+ * for a single scheme code when opened in NavTerminalModal.
+ * Results are cached in memory for the session so switching timeframes is instant.
+ */
+export const fetchExtendedNavHistory = async (amfiCode, days = 380) => {
+   const code = String(amfiCode ?? "").trim();
+   if (!/^\d+$/.test(code)) return [];
+
+   const cacheKey = `${code}:${days}`;
+   if (extendedHistoryCache.has(cacheKey)) {
+      return extendedHistoryCache.get(cacheKey);
+   }
+
+   // If a longer range (e.g. 1Y = 380d) is already cached for this code, reuse it.
+   for (const [key, value] of extendedHistoryCache.entries()) {
+      if (key.startsWith(`${code}:`) && Number(key.split(":")[1]) >= days) {
+         return value;
+      }
+   }
+
+   const endpoint = getHistoryEndpoint();
+   if (!endpoint) return [];
+
+   const today = new Date();
+   const toDate = new Date(
+      Date.UTC(
+         today.getUTCFullYear(),
+         today.getUTCMonth(),
+         today.getUTCDate(),
+      ),
+   );
+   const fromDate = new Date(toDate);
+   fromDate.setUTCDate(fromDate.getUTCDate() - days);
+
+   const url = new URL(endpoint);
+   url.searchParams.set("codes", code);
+   url.searchParams.set("from", toIsoDate(fromDate));
+   url.searchParams.set("to", toIsoDate(toDate));
+
+   const data = await fetchHistoryBatch(url);
+   const history = Array.isArray(data?.[code]) ? data[code] : [];
+   if (history.length > 0) {
+      extendedHistoryCache.set(cacheKey, history);
+   }
+   return history;
+};
+
+/**
+ * Computes the ideal target comparison date for "1D", "1W", or "1M".
+ *
+ * Complex logic example ("1M" month-end clamping):
+ * Agar currentDate = "2026-03-31" hai aur 1 month peeche jayein, toh Feb me 31 din
+ * nahi hote. `Math.min(31, lastDayOfTargetMonth)` use karke target "2026-02-28"
+ * (leap year me "2026-02-29") pe clamp hota hai, warna JS Date overflow hoke March 3 ban jata.
+ */
 const getTargetDate = (currentDate, period) => {
    const target = new Date(currentDate);
 
@@ -213,10 +319,11 @@ const getTargetDate = (currentDate, period) => {
       target.setUTCDate(target.getUTCDate() - 1);
    } else if (period === "1W") {
       target.setUTCDate(target.getUTCDate() - 7);
-   } else if (period === "1M") {
-      const targetMonth = target.getUTCMonth() - 1;
+   } else if (period === "1M" || period === "3M" || period === "1Y") {
+      const monthsBack = period === "1M" ? 1 : period === "3M" ? 3 : 12;
+      const targetMonth = target.getUTCMonth() - monthsBack;
       const targetYear = target.getUTCFullYear() + Math.floor(targetMonth / 12);
-      const normalizedMonth = (targetMonth + 12) % 12;
+      const normalizedMonth = ((targetMonth % 12) + 12) % 12;
       const lastDayOfTargetMonth = new Date(
          Date.UTC(targetYear, normalizedMonth + 1, 0),
       ).getUTCDate();
@@ -233,6 +340,16 @@ const getTargetDate = (currentDate, period) => {
    return target;
 };
 
+/**
+ * Calculates period return ({ percent, amount, referenceDate, referenceNav }) for a fund.
+ *
+ * Holiday / Weekend Handling Example:
+ * Maan lo latest `navDate` Monday "2026-12-21" hai aur period "1D" hai:
+ * - `targetDate` = Sunday "2026-12-20" (market closed).
+ * - Filter `entry.date <= "2026-12-20" && entry.date < "2026-12-21"` chalega.
+ * - Descending sort karne ke baad `[0]` pe Friday "2026-12-18" (nearest previous trading day) milega!
+ * Agar `referenceNav` nahi milta (e.g. history empty hai), toh `null` return hota hai.
+ */
 export const getPeriodPerformance = (fund, period) => {
    const currentNav = Number(fund?.nav);
    const currentDate = parseNavDate(fund?.navDate);
@@ -261,8 +378,10 @@ export const getPeriodPerformance = (fund, period) => {
          ? (currentNav - referenceNavValue) * units
          : null,
       referenceDate: referenceNav.date,
+      referenceNav: referenceNavValue,
    };
 };
 
+// Convenience helper when only the percentage return is needed.
 export const getPeriodReturn = (fund, period) =>
    getPeriodPerformance(fund, period)?.percent ?? null;

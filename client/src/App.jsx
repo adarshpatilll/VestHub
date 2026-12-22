@@ -8,7 +8,11 @@ import { router } from "./routes/router.config";
 import useAntiInspect from "./hooks/useAntiInspect";
 
 const App = () => {
-   useAntiInspect();
+   // Anti-inspect hook to prevent inspection in production
+   if (!import.meta.env.VITE_DEV === "true") {
+      useAntiInspect();
+   }
+
    const { user, loading, logoutUser } = useAuthContext();
    const {
       isLocked,

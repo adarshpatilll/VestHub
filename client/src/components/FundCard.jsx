@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { LineChart, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { getPeriodPerformance } from "../lib/periodReturns";
 import { useFundsContext } from "../context/FundContext";
 import DeleteModal from "./DeleteModal";
+import NavTerminalModal from "./NavTerminalModal";
 
 const number = new Intl.NumberFormat("en-IN", {
    minimumFractionDigits: 2,
@@ -36,6 +37,7 @@ const FundCard = ({
 }) => {
    const { remove } = useFundsContext();
    const [fundToDelete, setFundToDelete] = useState(null);
+   const [chartFund, setChartFund] = useState(null);
    const [deleting, setDeleting] = useState(false);
    const handleDelete = async (fund) => {
       if (deleting) return;
@@ -60,9 +62,23 @@ const FundCard = ({
                   className="vh-panel vh-fund-card hover:border-brand/35 transition-colors duration-200"
                >
                   <header>
-                     <span className="bg-brand/10 text-brand inline-block max-w-full rounded-lg px-2.5 py-1 text-xs font-medium [overflow-wrap:anywhere] capitalize">
-                        {fund.category || "Uncategorised"}
-                     </span>
+                     <div className="flex items-start justify-between gap-2">
+                        <span className="bg-brand/10 text-brand inline-block max-w-full rounded-lg px-2.5 py-1 text-xs font-medium [overflow-wrap:anywhere] capitalize">
+                           {fund.category || "Uncategorised"}
+                        </span>
+                        {Array.isArray(fund.periodNavHistory) &&
+                           fund.periodNavHistory.length > 0 && (
+                              <button
+                                 type="button"
+                                 onClick={() => setChartFund(fund)}
+                                 title="Open 1M NAV terminal"
+                                 className="vh-chip hover:border-brand/40 hover:text-light inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-xs transition-colors"
+                              >
+                                 <LineChart size={13} />
+                                 <span>1M Chart</span>
+                              </button>
+                           )}
+                     </div>
                      <h3 className="text-light mt-3 min-h-12 text-base leading-relaxed font-semibold [overflow-wrap:anywhere]">
                         {fund.schemeName || "Unnamed fund"}
                      </h3>
@@ -231,6 +247,13 @@ const FundCard = ({
                deleting={deleting}
                onCancel={() => !deleting && setFundToDelete(null)}
                onConfirm={handleDelete}
+            />
+         )}
+
+         {chartFund && (
+            <NavTerminalModal
+               fund={chartFund}
+               onClose={() => setChartFund(null)}
             />
          )}
       </>
