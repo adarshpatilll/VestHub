@@ -950,7 +950,7 @@ const AdminDashboard = () => {
       const probes = [
          { name: "MyNAV List (getList)", url: listUrl },
          {
-            name: "History 1M (AMFI)",
+            name: "History 1M (MFAPI / AMFI fallback)",
             url: historyBase
                ? `${historyBase}?codes=122639&from=${from30}&to=${to}`
                : null,

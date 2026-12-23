@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+
 /**
  * Configuration constants for historical NAV fetching.
  *
@@ -223,15 +225,24 @@ export const attachPeriodNavHistory = async (funds = []) => {
       );
 
       const historyByCode = {};
+      let hasBatchFailure = false;
       for (const outcome of settled) {
          if (outcome.status === "fulfilled") {
             Object.assign(historyByCode, outcome.value);
          } else {
+            hasBatchFailure = true;
             console.warn(
                "Partial failure loading historical NAVs:",
                outcome.reason,
             );
          }
+      }
+
+      if (hasBatchFailure) {
+         toast.warning(
+            "Period returns are temporarily unavailable — don't worry, everything will be back to normal in sometime.",
+            { id: "period-history-unavailable" },
+         );
       }
 
       return funds.map((fund) => {
@@ -249,6 +260,10 @@ export const attachPeriodNavHistory = async (funds = []) => {
       });
    } catch (error) {
       console.warn("Could not load historical NAVs for period returns:", error);
+      toast.warning(
+         "Period returns are temporarily unavailable — don't worry, everything will be back to normal in sometime.",
+         { id: "period-history-unavailable" },
+      );
       return preserveHistory(funds);
    }
 };
