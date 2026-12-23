@@ -18,10 +18,12 @@ import {
    CandlestickChart,
    LineChart,
    Loader2,
+   Sparkles,
 } from "lucide-react";
 import { useTheme } from "../context/useTheme";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import { fetchFundTrendInsight } from "../lib/aiInsights";
 import {
    fetchExtendedNavHistory,
    getPeriodPerformance,
@@ -207,6 +209,12 @@ const NavTerminalModal = ({ fund, onClose }) => {
    const [extendedHistoryByTf, setExtendedHistoryByTf] = useState({});
    const [historyLoading, setHistoryLoading] = useState(false);
 
+   const [aiOpen, setAiOpen] = useState(false);
+   const [aiLoading, setAiLoading] = useState(false);
+   const [aiError, setAiError] = useState("");
+   const [aiInsight, setAiInsight] = useState(null);
+   const [aiLanguage, setAiLanguage] = useState("en");
+
    const [hoveredCandle, setHoveredCandle] = useState(null);
    const [activeTool, setActiveTool] = useState("cursor"); // "cursor" | "measure"
    const [magnetEnabled, setMagnetEnabled] = useState(false);
@@ -231,7 +239,17 @@ const NavTerminalModal = ({ fund, onClose }) => {
       setMeasurePoints({ start: null, end: null });
       setMeasureBox(null);
       setActiveTool("cursor");
+      setAiOpen(false);
+      setAiInsight(null);
+      setAiError("");
    }, [fund]);
+
+   // Reset AI trend card when timeframe switches so stale timeframe insight isn't shown.
+   useEffect(() => {
+      setAiOpen(false);
+      setAiInsight(null);
+      setAiError("");
+   }, [timeframe]);
 
    // Lazily fetch 3M / 1Y history when user switches away from 1M.
    useEffect(() => {
@@ -312,6 +330,34 @@ const NavTerminalModal = ({ fund, onClose }) => {
          perfPeriod?.percent ?? (baseNav > 0 ? (change / baseNav) * 100 : 0);
       return { first, last, high, low, baseNav, change, changePercent };
    }, [candleData, perfPeriod]);
+
+   const loadTrendInsight = async (targetLang = aiLanguage) => {
+      if (!stats) return;
+      setAiLoading(true);
+      setAiError("");
+      try {
+         const res = await fetchFundTrendInsight(
+            {
+               schemeName: fund?.schemeName,
+               category: fund?.category,
+               timeframe,
+               latestNav: stats.last?.close ?? fund?.nav,
+               periodReturnPct: stats.changePercent,
+               lowNav: stats.low,
+               highNav: stats.high,
+               points: candleData,
+            },
+            { language: targetLang },
+         );
+         setAiInsight(res.data);
+      } catch (err) {
+         setAiError(
+            err?.message || "AI trend explanation is temporarily unavailable.",
+         );
+      } finally {
+         setAiLoading(false);
+      }
+   };
 
    // Escape key exits Measure mode first; pressing Escape again closes the modal.
    useEffect(() => {
@@ -727,8 +773,29 @@ const NavTerminalModal = ({ fund, onClose }) => {
                         )}
                      </div>
 
-                     {/* Timeframe Selector (1M / 3M / 1Y) */}
-                     <div className="flex items-center gap-1.5">
+                     {/* Timeframe Selector (1M / 3M / 1Y) + AI Explain */}
+                     <div className="flex flex-wrap items-center gap-1.5">
+                        {stats && (
+                           <button
+                              type="button"
+                              onClick={() => {
+                                 const nextOpen = !aiOpen;
+                                 setAiOpen(nextOpen);
+                                 if (nextOpen) {
+                                    loadTrendInsight(aiLanguage);
+                                 }
+                              }}
+                              className={
+                                 "mr-1 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors " +
+                                 (aiOpen
+                                    ? "border-brand/50 bg-brand/15 text-brand"
+                                    : "border-line bg-surface-raised/80 text-muted hover:border-brand/40 hover:text-light")
+                              }
+                           >
+                              <Sparkles size={12} />
+                              <span>Explain</span>
+                           </button>
+                        )}
                         {[
                            ["1M", "Last 1 month"],
                            ["3M", "Last 3 months"],
@@ -1061,6 +1128,98 @@ const NavTerminalModal = ({ fund, onClose }) => {
                         </dd>
                      </div>
                   </dl>
+               )}
+
+               {aiOpen && (
+                  <div className="border-line bg-surface-raised/50 mt-4 rounded-2xl border p-4">
+                     <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-brand flex items-center gap-1.5 text-xs font-semibold">
+                           <Sparkles size={13} />
+                           AI {timeframe} Trend Summary
+                        </p>
+                        <div className="flex items-center gap-2">
+                           <div className="border-line bg-surface/80 flex items-center rounded-lg border p-0.5 text-[11px] font-medium">
+                              {[
+                                 ["en", "EN"],
+                                 ["hinglish", "Hinglish"],
+                              ].map(([code, label]) => (
+                                 <button
+                                    key={code}
+                                    type="button"
+                                    disabled={aiLoading}
+                                    onClick={() => {
+                                       if (aiLanguage === code) return;
+                                       setAiLanguage(code);
+                                       loadTrendInsight(code);
+                                    }}
+                                    className={
+                                       "rounded-md px-2 py-0.5 transition-colors " +
+                                       (aiLanguage === code
+                                          ? "bg-brand/15 text-brand font-semibold"
+                                          : "text-muted hover:text-light")
+                                    }
+                                 >
+                                    {label}
+                                 </button>
+                              ))}
+                           </div>
+                           <button
+                              type="button"
+                              onClick={() => setAiOpen(false)}
+                              className="text-muted hover:text-light text-xs"
+                           >
+                              Hide
+                           </button>
+                        </div>
+                     </div>
+
+                     {aiLoading && (
+                        <div className="mt-3 space-y-2">
+                           <div className="bg-surface/80 h-4 w-2/3 animate-pulse rounded" />
+                           <div className="bg-surface/70 h-12 w-full animate-pulse rounded-lg" />
+                        </div>
+                     )}
+
+                     {!aiLoading && aiError && (
+                        <p className="mt-2 text-xs text-amber-400">{aiError}</p>
+                     )}
+
+                     {!aiLoading && !aiError && aiInsight && (
+                        <div className="mt-2.5 space-y-2 text-xs">
+                           <div className="flex flex-wrap items-center gap-2">
+                              <span className="border-brand/30 bg-brand/12 text-brand rounded-md border px-2 py-0.5 font-semibold">
+                                 {aiInsight.trendSentiment}
+                              </span>
+                              <span className="text-light font-medium">
+                                 {aiInsight.headline}
+                              </span>
+                           </div>
+                           <p className="text-muted leading-relaxed">
+                              {aiInsight.summary}
+                           </p>
+                           {aiInsight.volatilityNote && (
+                              <p className="text-light/85">
+                                 <span className="text-muted">Range note: </span>
+                                 {aiInsight.volatilityNote}
+                              </p>
+                           )}
+                           {Array.isArray(aiInsight.keyObservations) &&
+                              aiInsight.keyObservations.length > 0 && (
+                                 <ul className="text-light/90 space-y-1 pt-1">
+                                    {aiInsight.keyObservations.map((obs, idx) => (
+                                       <li key={idx} className="flex gap-2">
+                                          <span className="text-brand">•</span>
+                                          <span>{obs}</span>
+                                       </li>
+                                    ))}
+                                 </ul>
+                              )}
+                           <p className="text-muted/80 pt-1 text-[10px]">
+                              Informational only — not SEBI-registered investment advice.
+                           </p>
+                        </div>
+                     )}
+                  </div>
                )}
             </div>
          </motion.div>

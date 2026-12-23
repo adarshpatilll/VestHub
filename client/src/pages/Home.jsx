@@ -8,12 +8,14 @@ import {
    ChevronRight,
    Eye,
    EyeOff,
+   Sparkles,
 } from "lucide-react";
 import { useFundsContext } from "../context/FundContext";
 import { useAuthContext } from "../context/AuthContext";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 import FundCard from "../components/FundCard";
+import PortfolioAiModal from "../components/PortfolioAiModal";
 import SpoilerValue from "../components/SpoilerValue";
 import { getAllocation } from "../lib/allocation";
 import { getPeriodPerformance } from "../lib/periodReturns";
@@ -52,6 +54,7 @@ const Home = () => {
          return false;
       }
    });
+   const [aiModalOpen, setAiModalOpen] = useState(false);
 
    const toggleHideValues = () => {
       setHideValues((prev) => {
@@ -160,6 +163,17 @@ const Home = () => {
                   Track every investment with clarity.
                </p>
             </div>
+
+            {!loading && funds.length > 0 && (
+               <button
+                  type="button"
+                  onClick={() => setAiModalOpen(true)}
+                  className="vh-chip border-brand/35 bg-brand/10 text-brand hover:bg-brand/18 inline-flex items-center gap-2 self-start px-3.5 py-2 text-xs font-semibold transition-colors sm:self-auto sm:text-sm"
+               >
+                  <Sparkles size={15} />
+                  <span>AI Insights</span>
+               </button>
+            )}
 
             {/* Refresh Button */}
             {/* <div className="flex items-center gap-2.5">
@@ -439,6 +453,13 @@ const Home = () => {
                </div>
             )}
          </motion.section>
+
+         <PortfolioAiModal
+            open={aiModalOpen}
+            onClose={() => setAiModalOpen(false)}
+            funds={funds}
+            totals={totals}
+         />
       </div>
    );
 };
