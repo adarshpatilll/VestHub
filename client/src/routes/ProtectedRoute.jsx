@@ -3,7 +3,7 @@ import { useAuthContext } from "../context/AuthContext";
 import CircularLoader from "../components/CircularLoader";
 
 const ProtectedRoute = () => {
-	const { user, loading } = useAuthContext();
+	const { user, isAdmin, loading } = useAuthContext();
 
 	if (loading) {
 		return (
@@ -15,6 +15,10 @@ const ProtectedRoute = () => {
 
 	if (!user) {
 		return <Navigate to="/login" replace />;
+	}
+
+	if (isAdmin) {
+		return <Navigate to="/admin" replace />;
 	}
 
 	return <Outlet />;

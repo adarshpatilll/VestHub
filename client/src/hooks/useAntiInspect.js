@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 
-export default function useAntiInspect() {
+export default function useAntiInspect(enabled = true) {
    useEffect(() => {
+      if (!enabled) return;
+
       const blockContextMenu = (e) => e.preventDefault();
 
       const blockKeys = (e) => {
@@ -25,5 +27,5 @@ export default function useAntiInspect() {
          document.removeEventListener("contextmenu", blockContextMenu);
          document.removeEventListener("keydown", blockKeys);
       };
-   }, []);
+   }, [enabled]);
 }

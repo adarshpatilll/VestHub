@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "../context/useTheme";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import {
    fetchExtendedNavHistory,
    getPeriodPerformance,
@@ -196,6 +197,7 @@ const formatMoney = (value) =>
 const NavTerminalModal = ({ fund, onClose }) => {
    const { theme } = useTheme();
    const reduceMotion = usePrefersReducedMotion();
+   useBodyScrollLock(Boolean(fund));
    const containerRef = useRef(null);
    const chartRef = useRef(null);
    const seriesRef = useRef(null);
@@ -627,7 +629,7 @@ const NavTerminalModal = ({ fund, onClose }) => {
          animate={{ opacity: 1 }}
          exit={reduceMotion ? undefined : { opacity: 0 }}
          transition={{ duration: reduceMotion ? 0 : 0.18 }}
-         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
+         className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/75 p-3 backdrop-blur-sm sm:p-4"
          onClick={onClose}
       >
          <motion.div

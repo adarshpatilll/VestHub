@@ -15,6 +15,8 @@ import {
    arrayUnion,
    limit,
    arrayRemove,
+   onSnapshot,
+   orderBy,
 } from "firebase/firestore";
 import { auth, db } from "./firebase.config";
 import {
@@ -727,3 +729,266 @@ export const deleteFund = async (fundId) => {
       }
    }
 };
+
+// ------------------- Admin & App Config -------------------
+
+const envMaintenanceEnabled =
+   import.meta.env.VITE_MAINTENANCE_MODE === "true";
+
+export const checkIsAdmin = async (uid) => {
+   if (!uid) return false;
+   try {
+      const adminSnap = await getDoc(doc(db, "admins", uid));
+      return adminSnap.exists();
+   } catch {
+      return false;
+   }
+};
+
+export const subscribeMaintenanceConfig = (callback) =>
+   onSnapshot(
+      doc(db, "appConfig", "maintenance"),
+      (snapshot) => {
+         const data = snapshot.exists() ? snapshot.data() : {};
+         const rawEtaTs = data.etaTimestamp;
+         const etaTimestamp =
+            rawEtaTs && typeof rawEtaTs.toDate === "function"
+               ? rawEtaTs.toDate()
+               : rawEtaTs
+                 ? new Date(rawEtaTs)
+                 : null;
+         callback({
+            enabled: Boolean(data.enabled) || envMaintenanceEnabled,
+            title: data.title || "We'll be right back",
+            message:
+               data.message ||
+               "VestHub is currently undergoing scheduled maintenance. Your portfolio and funds are safe.",
+            eta: data.eta || "",
+            etaTimestamp:
+               etaTimestamp && !Number.isNaN(etaTimestamp.getTime())
+                  ? etaTimestamp
+                  : null,
+         });
+      },
+      () => {
+         callback({
+            enabled: envMaintenanceEnabled,
+            title: "We'll be right back",
+            message:
+               "VestHub is currently undergoing scheduled maintenance. Your portfolio and funds are safe.",
+            eta: "",
+            etaTimestamp: null,
+         });
+      },
+   );
+
+export const subscribeBannerConfig = (callback) =>
+   onSnapshot(
+      doc(db, "appConfig", "banner"),
+      (snapshot) => {
+         const data = snapshot.exists() ? snapshot.data() : {};
+         const rawExpiresAt = data.expiresAt;
+         const expiresAt =
+            rawExpiresAt && typeof rawExpiresAt.toDate === "function"
+               ? rawExpiresAt.toDate()
+               : rawExpiresAt
+                 ? new Date(rawExpiresAt)
+                 : null;
+         callback({
+            enabled: Boolean(data.enabled),
+            type: data.type === "warning" ? "warning" : "info",
+            message: data.message || "",
+            expiresAt:
+               expiresAt && !Number.isNaN(expiresAt.getTime())
+                  ? expiresAt
+                  : null,
+         });
+      },
+      () => {
+         callback({
+            enabled: false,
+            type: "info",
+            message: "",
+            expiresAt: null,
+         });
+      },
+   );
+
+export const subscribeUserStatus = (uid, callback) => {
+   if (!uid) return () => {};
+   return onSnapshot(
+      doc(db, "users", uid),
+      (snapshot) => {
+         const data = snapshot.exists() ? snapshot.data() : {};
+         const rawUntil = data.bannedUntil;
+         const bannedUntil =
+            rawUntil && typeof rawUntil.toDate === "function"
+               ? rawUntil.toDate()
+               : rawUntil
+                 ? new Date(rawUntil)
+                 : null;
+         callback({
+            status: data.status || "active",
+            banReason: data.banReason || "",
+            bannedUntil,
+         });
+      },
+      () => {
+         callback({ status: "active", banReason: "", bannedUntil: null });
+      },
+   );
+};
+
+export const updateMaintenanceConfig = async ({
+   enabled,
+   title,
+   message,
+   eta,
+   etaTimestamp = null,
+}) => {
+   await setDoc(
+      doc(db, "appConfig", "maintenance"),
+      {
+         enabled: Boolean(enabled),
+         title: String(title ?? "").trim() || "We'll be right back",
+         message:
+            String(message ?? "").trim() ||
+            "VestHub is currently undergoing scheduled maintenance.",
+         eta: String(eta ?? "").trim(),
+         etaTimestamp: etaTimestamp ?? null,
+         updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+   );
+};
+
+export const updateBannerConfig = async ({
+   enabled,
+   type,
+   message,
+   expiresAt = null,
+}) => {
+   await setDoc(
+      doc(db, "appConfig", "banner"),
+      {
+         enabled: Boolean(enabled),
+         type: type === "warning" ? "warning" : "info",
+         message: String(message ?? "").trim(),
+         expiresAt: expiresAt ?? null,
+         updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+   );
+};
+
+export const getAdminUsersAndStats = async () => {
+   const usersSnap = await getDocs(collection(db, "users"));
+   const rawUsers = usersSnap.docs.map((docSnap) => ({
+      id: docSnap.id,
+      ...docSnap.data(),
+   }));
+
+   const users = await Promise.all(
+      rawUsers.map(async (u) => {
+         let fundCount = 0;
+         try {
+            const fundsSnap = await getDocs(
+               collection(db, "users", u.id, "funds"),
+            );
+            fundCount = fundsSnap.size;
+         } catch {
+            fundCount = 0;
+         }
+         return { ...u, fundCount };
+      }),
+   );
+
+   const now = Date.now();
+   let activeUsers = 0;
+   let bannedUsers = 0;
+   let disabledUsers = 0;
+   let totalFunds = 0;
+
+   for (const u of users) {
+      totalFunds += u.fundCount || 0;
+      const until =
+         u.bannedUntil && typeof u.bannedUntil.toDate === "function"
+            ? u.bannedUntil.toDate().getTime()
+            : u.bannedUntil
+              ? new Date(u.bannedUntil).getTime()
+              : null;
+      if (u.status === "disabled") {
+         disabledUsers += 1;
+      } else if (u.status === "banned" && (!until || until > now)) {
+         bannedUsers += 1;
+      } else {
+         activeUsers += 1;
+      }
+   }
+
+   return {
+      users,
+      stats: {
+         totalUsers: users.length,
+         activeUsers,
+         bannedUsers,
+         disabledUsers,
+         totalFunds,
+      },
+   };
+};
+
+export const setUserAccountStatus = async (
+   targetUid,
+   { status, banReason = "", bannedUntil = null },
+) => {
+   if (!targetUid) throw new Error("Target user ID is required");
+   await updateDoc(doc(db, "users", targetUid), {
+      status,
+      banReason: String(banReason ?? "").trim(),
+      bannedUntil: bannedUntil ?? null,
+      statusUpdatedAt: serverTimestamp(),
+   });
+};
+
+export const addAdminLog = async ({
+   action,
+   targetUid = null,
+   targetEmail = null,
+   details = "",
+}) => {
+   const user = auth.currentUser;
+   await addDoc(collection(db, "adminLogs"), {
+      action,
+      targetUid,
+      targetEmail,
+      details,
+      adminUid: user?.uid || null,
+      adminEmail: user?.email || null,
+      createdAt: serverTimestamp(),
+   });
+};
+
+export const getAdminLogs = async (maxItems = 30) => {
+   const snap = await getDocs(
+      query(
+         collection(db, "adminLogs"),
+         orderBy("createdAt", "desc"),
+         limit(maxItems),
+      ),
+   );
+   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+};
+
+export const subscribeAdminLogs = (maxItems = 25, callback) =>
+   onSnapshot(
+      query(
+         collection(db, "adminLogs"),
+         orderBy("createdAt", "desc"),
+         limit(maxItems),
+      ),
+      (snap) => {
+         callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      () => {},
+   );

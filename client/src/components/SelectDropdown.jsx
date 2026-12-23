@@ -11,6 +11,7 @@ export default function SelectDropdown({
    defaultValue = "Select an option",
    onChange,
    forOnChangeReturnsObject = false,
+   disabled = false,
 }) {
    const [open, setOpen] = useState(false);
    const ref = useRef(null);
@@ -41,19 +42,25 @@ export default function SelectDropdown({
    }, []);
 
    return (
-      <div ref={ref} className="relative flex w-full flex-col select-none">
+      <div
+         ref={ref}
+         className="relative flex w-full min-w-0 flex-col select-none"
+      >
          {label && <label className="vh-label mb-1">{label}</label>}
 
          {/* Trigger Box */}
          <button
             type="button"
+            disabled={disabled}
             aria-label={ariaLabel || label}
             aria-haspopup="listbox"
             aria-expanded={open}
-            onClick={() => setOpen((prev) => !prev)}
-            className={`bg-surface-raised flex h-12 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border px-3.5 text-left text-sm transition-colors ${
-               label ? "mt-1" : ""
-            } ${open ? "border-brand ring-3 ring-brand/15" : "border-line"}`}
+            onClick={() => !disabled && setOpen((prev) => !prev)}
+            className={`bg-surface-raised flex h-12 w-full min-w-0 items-center justify-between gap-2.5 overflow-hidden rounded-xl border px-3.5 text-left text-sm transition-colors ${
+               disabled
+                  ? "cursor-not-allowed opacity-50"
+                  : "cursor-pointer"
+            } ${label ? "mt-1" : ""} ${open ? "border-brand ring-3 ring-brand/15" : "border-line"}`}
          >
             {Icon && <Icon size={15} className="text-vh-muted shrink-0" />}
             <span
@@ -87,21 +94,26 @@ export default function SelectDropdown({
                      options.map((opt, idx) => {
                         const isSelected =
                            value === opt.value || value === opt.label;
+                        const isDisabled = Boolean(opt.disabled);
                         return (
                            <li
                               key={`${opt.value}-${idx}`}
                               role="option"
                               aria-selected={isSelected}
+                              aria-disabled={isDisabled}
                               onClick={() => {
+                                 if (isDisabled) return;
                                  onChange(
                                     forOnChangeReturnsObject ? opt : opt.value,
                                  );
                                  setOpen(false);
                               }}
-                              className={`hover:bg-surface-raised cursor-pointer px-3 py-2.5 text-sm transition-colors ${
-                                 isSelected
-                                    ? "bg-surface-raised/60 text-brand font-medium"
-                                    : "text-light"
+                              className={`px-3 py-2.5 text-sm [overflow-wrap:anywhere] transition-colors ${
+                                 isDisabled
+                                    ? "text-muted/40 cursor-not-allowed"
+                                    : isSelected
+                                      ? "bg-surface-raised/60 text-brand hover:bg-surface-raised cursor-pointer font-medium"
+                                      : "text-light hover:bg-surface-raised cursor-pointer"
                               }`}
                            >
                               {opt.label}

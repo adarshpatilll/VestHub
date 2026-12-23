@@ -20,6 +20,8 @@ import Account from "../pages/Account";
 import Layout from "../components/Layout";
 import PublicRoute from "./PublicRoute";
 import ProtectedRoute from "./ProtectedRoute";
+import AdminRoute from "./AdminRoute";
+import AdminDashboard from "../pages/AdminDashboard";
 import SharedFunds from "../pages/SharedFunds";
 import SharedSenders from "../pages/SharedSenders";
 import NotFound from "../pages/NotFound";
@@ -180,6 +182,30 @@ export const router = createBrowserRouter([
                         ),
                      },
                   ],
+               },
+            ],
+         },
+      ],
+   },
+
+   // Admin route (exclusive to admin accounts)
+   {
+      element: <AdminRoute />,
+      children: [
+         {
+            element: <AppContent />,
+            children: [
+               {
+                  path: "/admin",
+                  element: (
+                     <>
+                        <Seo
+                           title="VestHub - Admin Console"
+                           description="Manage VestHub maintenance mode, announcements, users, and API health."
+                        />
+                        <AdminDashboard />
+                     </>
+                  ),
                },
             ],
          },

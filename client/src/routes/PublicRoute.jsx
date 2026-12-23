@@ -3,7 +3,7 @@ import { useAuthContext } from "../context/AuthContext";
 import CircularLoader from "../components/CircularLoader";
 
 const PublicRoute = () => {
-   const { user, loading } = useAuthContext();
+   const { user, isAdmin, loading } = useAuthContext();
 
    if (loading)
       return (
@@ -12,9 +12,9 @@ const PublicRoute = () => {
          </div>
       );
 
-   // ✅ If logged in, don't allow login/register and reset-password page → redirect home
+   // ✅ If logged in, redirect Admin to /admin and normal users to /
    if (user) {
-      return <Navigate to="/" replace />;
+      return <Navigate to={isAdmin ? "/admin" : "/"} replace />;
    }
 
    return <Outlet />;

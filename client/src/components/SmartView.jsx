@@ -9,8 +9,10 @@ import {
    X,
 } from "lucide-react";
 import { formatNumber } from "../lib/formatNumber";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 
 const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
+   useBodyScrollLock(true);
    let totals;
 
    if (senderEmail === import.meta.env.VITE_USER_EMAIL_FOR_DATA_MANIPULATION) {
@@ -105,7 +107,7 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
    return (
       <motion.div
          onClick={onClose}
-         className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+         className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 backdrop-blur-sm"
       >
          <motion.div
             initial={{ opacity: 0, scale: 0.94 }}

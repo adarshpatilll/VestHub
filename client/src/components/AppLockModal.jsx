@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Loader2, LockKeyhole, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import {
    APP_LOCK_TIMING_OPTIONS,
    BACKGROUND_LOCK_GRACE_MS,
@@ -28,6 +29,7 @@ export default function AppLockModal({
    const [selectedGraceMs, setSelectedGraceMs] = useState(initialGraceMs);
    const [error, setError] = useState("");
    const [submitting, setSubmitting] = useState(false);
+   useBodyScrollLock(Boolean(open));
 
    useEffect(() => {
       if (!open) return;
@@ -114,7 +116,7 @@ export default function AppLockModal({
 
    return (
       <div
-         className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+         className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 backdrop-blur-sm"
          onClick={() => !submitting && onCancel?.()}
       >
          <motion.div

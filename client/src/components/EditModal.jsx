@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import SearchSelect from "../components/SearchSelect";
 import { toTitleCase } from "../lib/toTitleCase";
 import { motion, AnimatePresence } from "framer-motion";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 
 const EditModal = ({
    fund,
@@ -16,6 +17,7 @@ const EditModal = ({
    setActiveCategory,
 }) => {
    const [loadingNav, setLoadingNav] = useState(false);
+   useBodyScrollLock(Boolean(fund));
 
    // Local state to edit fund
    const [fundDetails, setFundDetails] = useState(fund);
@@ -109,7 +111,7 @@ const EditModal = ({
 
    if (loading) {
       return (
-         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+         <div className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 backdrop-blur-sm">
             <div className="vh-panel flex items-center justify-center gap-3 px-5 py-4">
                <Loader2 className="text-brand h-6 w-6 animate-spin" />{" "}
                <span className="text-light text-sm">Updating fund...</span>
@@ -122,7 +124,7 @@ const EditModal = ({
       <AnimatePresence>
          <div
             onClick={onClose}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 backdrop-blur-sm"
          >
             {/* Animated Modal */}
             <motion.div

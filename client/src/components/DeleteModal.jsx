@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { motion } from "framer-motion";
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 
 const DeleteModal = ({ fund, onConfirm, onCancel, deleting = false }) => {
+   useBodyScrollLock(Boolean(fund));
    useEffect(() => {
       if (!fund) return;
       const onKeyDown = (e) => {
@@ -16,7 +18,7 @@ const DeleteModal = ({ fund, onConfirm, onCancel, deleting = false }) => {
 
    return (
       <div
-         className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+         className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 backdrop-blur-sm"
          onClick={() => !deleting && onCancel?.()}
       >
          <motion.div
