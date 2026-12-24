@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
    WalletCards,
@@ -55,6 +55,7 @@ const Home = () => {
          return false;
       }
    });
+   const { openPortfolioChat } = useOutletContext() || {};
    const [aiModalOpen, setAiModalOpen] = useState(false);
 
    const toggleHideValues = () => {
@@ -466,6 +467,14 @@ const Home = () => {
          <PortfolioAiModal
             open={aiModalOpen}
             onClose={() => setAiModalOpen(false)}
+            onAskFollowUp={
+               openPortfolioChat
+                  ? (lang) => {
+                       setAiModalOpen(false);
+                       openPortfolioChat({ language: lang });
+                    }
+                  : undefined
+            }
             funds={funds}
             totals={totals}
          />

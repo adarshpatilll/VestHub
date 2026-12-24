@@ -4,6 +4,7 @@ import {
    AlertTriangle,
    CheckCircle2,
    Lightbulb,
+   MessageSquare,
    RefreshCw,
    Sparkles,
    X,
@@ -24,7 +25,13 @@ const FONT_STEPS = [
 ];
 const FONT_STORAGE_KEY = "vh_ai_font_step";
 
-const PortfolioAiModal = ({ open, onClose, funds = [], totals = {} }) => {
+const PortfolioAiModal = ({
+   open,
+   onClose,
+   onAskFollowUp,
+   funds = [],
+   totals = {},
+}) => {
    useBodyScrollLock(Boolean(open));
    const reduceMotion = usePrefersReducedMotion();
 
@@ -399,17 +406,29 @@ const PortfolioAiModal = ({ open, onClose, funds = [], totals = {} }) => {
                   </div>
 
                   {/* Sticky Footer */}
-                  <div className="border-line text-muted flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-5 py-3 text-[11px] sm:px-6">
-                     <span>
+                  <div className="border-line text-muted flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t px-5 py-3 text-[11px] sm:px-6">
+                     <span className="min-w-0 flex-1">
                         Educational &amp; informational only — not
                         SEBI-registered investment advice.
                      </span>
-                     {meta?.model && (
-                        <span className="border-line bg-surface-raised/70 text-light/85 rounded-md border px-2 py-0.5 font-medium">
-                           {formatModelTier(meta.model)}
-                           {meta.cache === "lambda-hit" ? " • Cached" : ""}
-                        </span>
-                     )}
+                     <div className="flex shrink-0 items-center gap-2">
+                        {meta?.model && (
+                           <span className="border-line bg-surface-raised/70 text-light/85 rounded-md border px-2 py-0.5 font-medium">
+                              {formatModelTier(meta.model)}
+                              {meta.cache === "lambda-hit" ? " • Cached" : ""}
+                           </span>
+                        )}
+                        {onAskFollowUp && (
+                           <button
+                              type="button"
+                              onClick={() => onAskFollowUp(language)}
+                              className="vh-chip border-brand/35 bg-brand/10 text-brand hover:bg-brand/18 inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold transition-colors"
+                           >
+                              <MessageSquare size={12} />
+                              <span>Ask Follow-up</span>
+                           </button>
+                        )}
+                     </div>
                   </div>
                </motion.div>
             </motion.div>

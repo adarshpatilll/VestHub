@@ -3,6 +3,8 @@ import { getPeriodReturn } from "./periodReturns";
 const AI_TIMEOUT_MS = 35000;
 const CLIENT_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (NAVs update once per day)
 const STORAGE_PREFIX = "vh_ai_cache_v3_";
+const MAX_CHAT_HISTORY = 10;
+const MAX_CHAT_MESSAGE_LENGTH = 1200;
 
 const memoryCache = new Map();
 
@@ -164,6 +166,27 @@ const sanitizeMarkdownInline = (text = "") =>
       .replace(/\s{2,}/g, " ")
       .trim();
 
+/**
+ * Cleans multi-line chat text while preserving paragraph breaks and "- " bullets
+ * so streamed replies read naturally without raw Markdown markers.
+ */
+export const sanitizeChatText = (text = "") =>
+   String(text)
+      .split(/\r?\n/)
+      .map((line) => {
+         const trimmed = line.trim();
+         if (!trimmed) return "";
+         const isBullet = /^(?:[-*•])\s+/.test(trimmed);
+         const body = isBullet
+            ? trimmed.replace(/^(?:[-*•])\s+/, "")
+            : trimmed;
+         const cleanBody = sanitizeMarkdownInline(body);
+         return isBullet && cleanBody ? `- ${cleanBody}` : cleanBody;
+      })
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+
 const extractBullets = (lines = []) =>
    lines
       .map((line) => line.trim())
@@ -218,7 +241,8 @@ const callAiStream = async (
    cacheKey,
    { force = false, onChunk, signal } = {},
 ) => {
-   if (!force) {
+   const useCache = Boolean(cacheKey);
+   if (useCache && !force) {
       const cached = readCachedInsight(cacheKey);
       if (cached) {
          onChunk?.(cached.rawText, cached.meta, true);
@@ -262,7 +286,7 @@ const callAiStream = async (
             );
          }
          const value = { rawText: String(json.data), meta: json.meta || {} };
-         writeCachedInsight(cacheKey, value);
+         if (useCache) writeCachedInsight(cacheKey, value);
          onChunk?.(value.rawText, value.meta, false);
          return { ...value, fromClientCache: false };
       }
@@ -273,40 +297,51 @@ const callAiStream = async (
       let fullText = "";
       let finalMeta = {};
 
+      const processEventBlock = (block) => {
+         for (const line of block.split("\n")) {
+            if (!line.startsWith("data:")) continue;
+            const rawJson = line.slice(5).trim();
+            if (!rawJson) continue;
+
+            let evt;
+            try {
+               evt = JSON.parse(rawJson);
+            } catch {
+               continue;
+            }
+
+            if (evt.type === "delta" && evt.text) {
+               fullText += evt.text;
+               onChunk?.(fullText, finalMeta, false);
+            } else if (evt.type === "done") {
+               finalMeta = evt.meta || {};
+            } else if (evt.type === "error") {
+               throw new Error(
+                  evt.error ||
+                     "AI insights are temporarily unavailable — please try again in a moment.",
+               );
+            }
+         }
+      };
+
       while (true) {
          const { done, value } = await reader.read();
-         if (done) break;
+         if (done) {
+            buffer += decoder.decode();
+            break;
+         }
 
          buffer += decoder.decode(value, { stream: true });
          const events = buffer.split("\n\n");
          buffer = events.pop() || "";
 
          for (const block of events) {
-            for (const line of block.split("\n")) {
-               if (!line.startsWith("data:")) continue;
-               const rawJson = line.slice(5).trim();
-               if (!rawJson) continue;
-
-               let evt;
-               try {
-                  evt = JSON.parse(rawJson);
-               } catch {
-                  continue;
-               }
-
-               if (evt.type === "delta" && evt.text) {
-                  fullText += evt.text;
-                  onChunk?.(fullText, finalMeta, false);
-               } else if (evt.type === "done") {
-                  finalMeta = evt.meta || {};
-               } else if (evt.type === "error") {
-                  throw new Error(
-                     evt.error ||
-                        "AI insights are temporarily unavailable — please try again in a moment.",
-                  );
-               }
-            }
+            processEventBlock(block);
          }
+      }
+
+      if (buffer.trim()) {
+         processEventBlock(buffer);
       }
 
       if (!fullText.trim()) {
@@ -314,7 +349,7 @@ const callAiStream = async (
       }
 
       const value = { rawText: fullText, meta: finalMeta };
-      writeCachedInsight(cacheKey, value);
+      if (useCache) writeCachedInsight(cacheKey, value);
       onChunk?.(fullText, finalMeta, false);
       return { ...value, fromClientCache: false };
    } catch (err) {
@@ -331,16 +366,7 @@ const callAiStream = async (
    }
 };
 
-/**
- * Streams Level 1 Portfolio Health Insights (default Hinglish) with 24h cache
- * and strict zero-PII sanitization (never folioNumber, email, UID, or name).
- */
-export const streamPortfolioHealthInsight = async (
-   funds = [],
-   totals = {},
-   options = {},
-) => {
-   const language = options?.language === "en" ? "en" : "hinglish";
+const buildSanitizedPortfolio = (funds = [], totals = {}) => {
    const sanitizedFunds = funds.slice(0, 50).map((fund) => {
       const invested = Number(fund?.investedAmount) || 0;
       const currentValue =
@@ -368,9 +394,7 @@ export const streamPortfolioHealthInsight = async (
          ? ((totalCurrent - totalInvested) / totalInvested) * 100
          : null;
 
-   const payload = {
-      mode: "portfolio_health",
-      language,
+   return {
       summary: {
          totalInvested: roundOrNull(totalInvested, 2),
          totalCurrent: roundOrNull(totalCurrent, 2),
@@ -378,13 +402,65 @@ export const streamPortfolioHealthInsight = async (
       },
       funds: sanitizedFunds,
    };
+};
 
-   const latestDateKey = funds
-      .map((f) => String(f?.navDate || "").slice(0, 10))
-      .sort()
-      .pop() || "today";
-   const cacheKey = `portfolio_${language}_${sanitizedFunds.length}_${roundOrNull(totalCurrent, 0)}_${latestDateKey}`;
+/**
+ * Streams Level 1 Portfolio Health Insights (default Hinglish) with 24h cache
+ * and strict zero-PII sanitization (never folioNumber, email, UID, or name).
+ */
+export const streamPortfolioHealthInsight = async (
+   funds = [],
+   totals = {},
+   options = {},
+) => {
+   const language = options?.language === "en" ? "en" : "hinglish";
+   const sanitized = buildSanitizedPortfolio(funds, totals);
+
+   const payload = {
+      mode: "portfolio_health",
+      language,
+      ...sanitized,
+   };
+
+   const latestDateKey =
+      funds
+         .map((f) => String(f?.navDate || "").slice(0, 10))
+         .sort()
+         .pop() || "today";
+   const cacheKey = `portfolio_${language}_${sanitized.funds.length}_${roundOrNull(sanitized.summary.totalCurrent, 0)}_${latestDateKey}`;
    return callAiStream(payload, cacheKey, options);
+};
+
+/**
+ * Streams multi-turn interactive VestHub AI Assistant chat replies
+ * with strict zero-PII portfolio context, max 10-turn history, and no caching.
+ */
+export const streamPortfolioChat = async (
+   funds = [],
+   totals = {},
+   messages = [],
+   options = {},
+) => {
+   const language = options?.language === "en" ? "en" : "hinglish";
+   const sanitized = buildSanitizedPortfolio(funds, totals);
+   const sanitizedMessages = messages
+      .slice(-MAX_CHAT_HISTORY)
+      .map((msg) => ({
+         role: msg?.role === "assistant" ? "assistant" : "user",
+         text: String(msg?.text ?? "")
+            .trim()
+            .slice(0, MAX_CHAT_MESSAGE_LENGTH),
+      }))
+      .filter((msg) => msg.text.length > 0);
+
+   const payload = {
+      mode: "portfolio_chat",
+      language,
+      ...sanitized,
+      messages: sanitizedMessages,
+   };
+
+   return callAiStream(payload, null, { ...options, force: true });
 };
 
 /**
@@ -425,4 +501,64 @@ export const streamFundTrendInsight = async (
    const lastPointDate = points[points.length - 1]?.time || "latest";
    const cacheKey = `trend_${language}_${payload.schemeName.slice(0, 32)}_${payload.timeframe}_${payload.latestNav}_${lastPointDate}`;
    return callAiStream(payload, cacheKey, options);
+};
+
+const TITLE_FILLER_PREFIX =
+   /^(?:hey|hi|hello|bhai|yaar|please|pls|can you|could you|tell me|explain|show me|give me|batao|btao|mujhe|mere portfolio me(?:in)?|mera|meri|mere|kya mere portfolio me(?:in)?|kya)\s+/i;
+
+const TITLE_FILLER_SUFFIX =
+   /\s*(?:please|pls|karo|karna|batao|btao|bata do|bataye|hoga|hain|hai|chahiye|karoon|karu|should i do)?[?!.,:;]*$/i;
+
+/**
+ * Derives a crisp, instant heading from the first user prompt
+ * (zero extra API calls, free-tier safe).
+ */
+export const generateChatTitle = (prompt = "") => {
+   let clean = String(prompt ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+   if (!clean) return "Portfolio chat";
+
+   // Strip up to 2 conversational leading filler phrases
+   for (let i = 0; i < 2; i += 1) {
+      clean = clean.replace(TITLE_FILLER_PREFIX, "").trim();
+   }
+   clean = clean.replace(TITLE_FILLER_SUFFIX, "").trim();
+   clean = clean.replace(/[?!.,:;]+$/g, "").trim();
+
+   if (!clean) {
+      clean = String(prompt).replace(/\s+/g, " ").trim();
+   }
+
+   const maxLen = 40;
+   if (clean.length > maxLen) {
+      const cut = clean.slice(0, maxLen);
+      const lastSpace = cut.lastIndexOf(" ");
+      clean = (lastSpace > 18 ? cut.slice(0, lastSpace) : cut).trim() + "…";
+   }
+
+   return clean.charAt(0).toUpperCase() + clean.slice(1);
+};
+
+/**
+ * Formats an epoch timestamp as a compact Antigravity-style age badge
+ * (e.g., "now", "5m", "2h", "3d", "2w", "1mo").
+ */
+export const formatRelativeTime = (timestampMs, nowMs = Date.now()) => {
+   const ts = Number(timestampMs);
+   if (!Number.isFinite(ts) || ts <= 0) return "now";
+   const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+   if (diffSec < 60) return "now";
+   const diffMin = Math.floor(diffSec / 60);
+   if (diffMin < 60) return `${diffMin}m`;
+   const diffHr = Math.floor(diffMin / 60);
+   if (diffHr < 24) return `${diffHr}h`;
+   const diffDay = Math.floor(diffHr / 24);
+   if (diffDay < 7) return `${diffDay}d`;
+   const diffWk = Math.floor(diffDay / 7);
+   if (diffWk < 5) return `${diffWk}w`;
+   const diffMo = Math.floor(diffDay / 30);
+   if (diffMo < 12) return `${diffMo}mo`;
+   const diffYr = Math.floor(diffDay / 365);
+   return `${diffYr}y`;
 };

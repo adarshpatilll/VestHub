@@ -992,3 +992,106 @@ export const subscribeAdminLogs = (maxItems = 25, callback) =>
       },
       () => {},
    );
+
+// ----------AI Portfolio Chats----------
+
+const MAX_AI_CHATS = 30;
+const MAX_MESSAGES_PER_CHAT = 60;
+
+const toEpochMs = (val) => {
+   if (typeof val === "number" && Number.isFinite(val)) return val;
+   if (val && typeof val.toMillis === "function") return val.toMillis();
+   if (val && typeof val.seconds === "number") return val.seconds * 1000;
+   return Date.now();
+};
+
+export const getAiChats = async () => {
+   const user = auth.currentUser;
+   if (!user) return [];
+
+   const chatsRef = collection(db, "users", user.uid, "aiChats");
+   const snap = await getDocs(
+      query(chatsRef, orderBy("updatedAt", "desc"), limit(MAX_AI_CHATS)),
+   );
+
+   return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+         id: d.id,
+         title: String(data?.title || "Portfolio chat"),
+         language: data?.language === "en" ? "en" : "hinglish",
+         preview: String(data?.preview || ""),
+         messages: Array.isArray(data?.messages) ? data.messages : [],
+         messageCount: Number(data?.messageCount) || 0,
+         createdAtMs: toEpochMs(data?.createdAt),
+         updatedAtMs: toEpochMs(data?.updatedAt),
+      };
+   });
+};
+
+export const saveAiChat = async ({
+   id,
+   title,
+   language = "hinglish",
+   messages = [],
+   isNew = false,
+}) => {
+   const user = auth.currentUser;
+   if (!user || !id) return null;
+
+   const cleanMessages = messages
+      .filter((m) => m && typeof m.text === "string" && m.text.trim())
+      .slice(-MAX_MESSAGES_PER_CHAT)
+      .map((m) => ({
+         id: String(m.id || `msg_${Date.now()}`),
+         role: m.role === "assistant" ? "assistant" : "user",
+         text: m.text.trim(),
+      }));
+
+   if (cleanMessages.length === 0) return null;
+
+   const lastMsg = cleanMessages[cleanMessages.length - 1];
+   const preview = lastMsg.text.replace(/\s+/g, " ").trim().slice(0, 90);
+   const chatRef = doc(db, "users", user.uid, "aiChats", id);
+
+   const payload = {
+      title: String(title || "Portfolio chat").trim().slice(0, 60),
+      language: language === "en" ? "en" : "hinglish",
+      preview,
+      messages: cleanMessages,
+      messageCount: cleanMessages.length,
+      updatedAt: serverTimestamp(),
+   };
+   if (isNew) {
+      payload.createdAt = serverTimestamp();
+   }
+
+   await setDoc(chatRef, payload, { merge: true });
+
+   // Enforce max 30 saved chats per user (prune oldest automatically)
+   if (isNew) {
+      try {
+         const chatsRef = collection(db, "users", user.uid, "aiChats");
+         const snap = await getDocs(
+            query(chatsRef, orderBy("updatedAt", "desc")),
+         );
+         if (snap.docs.length > MAX_AI_CHATS) {
+            const batch = writeBatch(db);
+            snap.docs.slice(MAX_AI_CHATS).forEach((oldDoc) => {
+               batch.delete(oldDoc.ref);
+            });
+            await batch.commit();
+         }
+      } catch {
+         // Non-blocking cleanup failure
+      }
+   }
+
+   return { id, preview, messageCount: cleanMessages.length };
+};
+
+export const deleteAiChat = async (chatId) => {
+   const user = auth.currentUser;
+   if (!user || !chatId) return;
+   await deleteDoc(doc(db, "users", user.uid, "aiChats", chatId));
+};
