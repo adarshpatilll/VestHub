@@ -6,6 +6,7 @@ import { getPeriodPerformance } from "../lib/periodReturns";
 import { useFundsContext } from "../context/FundContext";
 import DeleteModal from "./DeleteModal";
 import NavTerminalModal from "./NavTerminalModal";
+import Tooltip from "./Tooltip";
 
 const number = new Intl.NumberFormat("en-IN", {
    minimumFractionDigits: 2,
@@ -69,15 +70,17 @@ const FundCard = ({
                         </span>
                         {Array.isArray(fund.periodNavHistory) &&
                            fund.periodNavHistory.length > 0 && (
-                              <button
-                                 type="button"
-                                 onClick={() => setChartFund(fund)}
-                                 title="Open NAV chart"
-                                 className="vh-chip hover:border-brand/40 hover:text-light inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-xs transition-colors"
-                              >
-                                 <LineChart size={13} />
-                                 <span>Chart</span>
-                              </button>
+                              <Tooltip label="Open NAV chart" side="top">
+                                 <button
+                                    type="button"
+                                    onClick={() => setChartFund(fund)}
+                                    aria-label="Open NAV chart"
+                                    className="vh-chip hover:border-brand/40 hover:text-light inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-xs transition-colors"
+                                 >
+                                    <LineChart size={13} />
+                                    <span>Chart</span>
+                                 </button>
+                              </Tooltip>
                            )}
                      </div>
                      <h3 className="text-light mt-3 min-h-12 text-base leading-relaxed font-semibold [overflow-wrap:anywhere]">
@@ -141,16 +144,18 @@ const FundCard = ({
                         ].map(([period, label]) => {
                            const result = getPeriodPerformance(fund, period);
                            return (
-                              <div
+                              <Tooltip
                                  key={period}
-                                 className="vh-period-row"
-                                 title={
+                                 className="w-full"
+                                 side="top"
+                                 label={
                                     result
                                        ? "Compared with NAV on " +
                                          result.referenceDate
                                        : "Historical NAV unavailable"
                                  }
                               >
+                                 <div className="vh-period-row w-full">
                                  <span className="text-muted text-sm">
                                     {label}
                                  </span>
@@ -170,7 +175,8 @@ const FundCard = ({
                                  >
                                     {signedMoney(result?.amount)}
                                  </span>
-                              </div>
+                                 </div>
+                              </Tooltip>
                            );
                         })}
                      </div>

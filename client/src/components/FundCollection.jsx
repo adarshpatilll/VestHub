@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import FundCard from "../components/FundCard";
 import EditModal from "../components/EditModal";
 import Skeleton from "../components/Skeleton";
+import Tooltip from "../components/Tooltip";
 import { toTitleCase } from "../lib/toTitleCase";
 import { searchFilter } from "../lib/searchFilter";
 import { useFundsContext } from "../context/FundContext";
@@ -163,21 +164,25 @@ const FundCollection = ({ editMode = false }) => {
             <div className="flex flex-wrap items-center gap-2">
                {/* Refresh button if funds are available */}
                {funds.length > 0 && (
-                  <button
-                     type="button"
-                     onClick={handleRefresh}
-                     disabled={refreshing || loading}
-                     className="vh-chip hover:border-brand/40 hover:text-light inline-flex items-center gap-1.5 text-sm transition-colors disabled:opacity-50"
-                     title="Refresh latest NAVs"
-                  >
-                     <RefreshCw
-                        size={14}
-                        className={refreshing ? "text-brand animate-spin" : ""}
-                     />
-                     <span className="hidden sm:inline">
-                        {refreshing ? "Syncing..." : "Sync NAV"}
-                     </span>
-                  </button>
+                  <Tooltip label="Refresh latest NAVs" side="bottom">
+                     <button
+                        type="button"
+                        onClick={handleRefresh}
+                        disabled={refreshing || loading}
+                        aria-label="Refresh latest NAVs"
+                        className="vh-chip hover:border-brand/40 hover:text-light inline-flex items-center gap-1.5 text-sm transition-colors disabled:opacity-50"
+                     >
+                        <RefreshCw
+                           size={14}
+                           className={
+                              refreshing ? "text-brand animate-spin" : ""
+                           }
+                        />
+                        <span className="hidden sm:inline">
+                           {refreshing ? "Syncing..." : "Sync NAV"}
+                        </span>
+                     </button>
+                  </Tooltip>
                )}
 
                {/* Edit/View funds button toggle automatically based on editMode */}
@@ -247,14 +252,20 @@ const FundCollection = ({ editMode = false }) => {
                      className="vh-input h-12 w-full pr-10 pl-11 text-sm"
                   />
                   {query && (
-                     <button
-                        type="button"
-                        onClick={() => setQuery("")}
-                        aria-label="Clear search"
-                        className="text-muted hover:bg-surface hover:text-light absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 transition-colors"
+                     <Tooltip
+                        label="Clear search"
+                        side="top"
+                        className="absolute top-1/2 right-3 -translate-y-1/2"
                      >
-                        <X size={15} />
-                     </button>
+                        <button
+                           type="button"
+                           onClick={() => setQuery("")}
+                           aria-label="Clear search"
+                           className="text-muted hover:bg-surface hover:text-light rounded-md p-1 transition-colors"
+                        >
+                           <X size={15} />
+                        </button>
+                     </Tooltip>
                   )}
                </div>
 

@@ -1,9 +1,20 @@
 import { getPeriodReturn } from "./periodReturns";
 
 const AI_TIMEOUT_MS = 35000;
-const CLIENT_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const CLIENT_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (NAVs update once per day)
+const STORAGE_PREFIX = "vh_ai_cache_v2_";
 
-const insightCache = new Map();
+const memoryCache = new Map();
+
+/**
+ * Maps internal Gemini model IDs to user-friendly tier labels.
+ */
+export const formatModelTier = (model) => {
+   const normalized = String(model || "").toLowerCase();
+   if (normalized.includes("helium")) return "Premium";
+   if (normalized.includes("flash-lite")) return "Basic";
+   return "Basic";
+};
 
 /**
  * Resolves the MyNAV `/api/ai` endpoint from `VITE_AI_API` or auto-derives it
@@ -37,11 +48,138 @@ const roundOrNull = (val, decimals = 2) => {
    return Number.isFinite(num) ? Number(num.toFixed(decimals)) : null;
 };
 
-const callAiEndpoint = async (payload, cacheKey, { force = false } = {}) => {
+const readCachedInsight = (cacheKey) => {
+   const now = Date.now();
+   const mem = memoryCache.get(cacheKey);
+   if (mem && mem.expiresAt > now) {
+      return mem.value;
+   }
+   if (mem) memoryCache.delete(cacheKey);
+
+   try {
+      const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${cacheKey}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed?.expiresAt > now && parsed?.value?.rawText) {
+         memoryCache.set(cacheKey, parsed);
+         return parsed.value;
+      }
+      window.localStorage.removeItem(`${STORAGE_PREFIX}${cacheKey}`);
+   } catch {
+      // Ignore storage errors
+   }
+   return null;
+};
+
+const writeCachedInsight = (cacheKey, value) => {
+   const record = {
+      value,
+      expiresAt: Date.now() + CLIENT_CACHE_TTL_MS,
+   };
+   memoryCache.set(cacheKey, record);
+
+   try {
+      window.localStorage.setItem(
+         `${STORAGE_PREFIX}${cacheKey}`,
+         JSON.stringify(record),
+      );
+   } catch {
+      // Ignore quota/storage errors
+   }
+};
+
+const extractSectionMap = (markdown = "") => {
+   const sections = {};
+   const lines = String(markdown).split(/\r?\n/);
+   let currentHeading = null;
+
+   for (const rawLine of lines) {
+      const headingMatch = /^###\s+(.+)$/.exec(rawLine.trim());
+      if (headingMatch) {
+         currentHeading = headingMatch[1].trim().toLowerCase();
+         if (!sections[currentHeading]) sections[currentHeading] = [];
+         continue;
+      }
+      if (currentHeading) {
+         sections[currentHeading].push(rawLine);
+      }
+   }
+   return sections;
+};
+
+/**
+ * Strips stray Markdown markers (**, *, __, `, bullet/number prefixes)
+ * so streamed text always renders cleanly without raw asterisks.
+ */
+const sanitizeMarkdownInline = (text = "") =>
+   String(text)
+      .replace(/\*\*(.*?)\*\*/g, "$1")
+      .replace(/__(.*?)__/g, "$1")
+      .replace(/\*([^*\n]+)\*/g, "$1")
+      .replace(/`([^`\n]+)`/g, "$1")
+      .replace(/\*{1,3}/g, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+
+const extractBullets = (lines = []) =>
+   lines
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .map((line) => line.replace(/^(?:[-*•]|\d+[.)])\s*/, "").trim())
+      .map(sanitizeMarkdownInline)
+      .filter(Boolean);
+
+const extractParagraph = (lines = []) =>
+   sanitizeMarkdownInline(
+      lines
+         .map((line) => line.trim())
+         .filter(Boolean)
+         .join(" "),
+   );
+
+/**
+ * Progressively parses streamed Markdown into Portfolio Health UI sections.
+ */
+export const parsePortfolioMarkdown = (rawText = "") => {
+   const sections = extractSectionMap(rawText);
+   return {
+      note: extractParagraph(sections.note),
+      strengths: extractBullets(sections.strengths),
+      watchouts: extractBullets(sections.watchouts),
+      tips: extractBullets(sections["suggested tips"] || sections.tips),
+   };
+};
+
+/**
+ * Progressively parses streamed Markdown into Fund Trend UI sections.
+ */
+export const parseTrendMarkdown = (rawText = "") => {
+   const sections = extractSectionMap(rawText);
+   const rawSentiment = extractParagraph(sections.sentiment);
+   const sentiment =
+      ["Bullish", "Sideways", "Bearish", "Volatile"].find((s) =>
+         rawSentiment.toLowerCase().includes(s.toLowerCase()),
+      ) || "";
+
+   return {
+      trendSentiment: sentiment,
+      headline: extractParagraph(sections.headline),
+      summary: extractParagraph(sections.summary),
+      volatilityNote: extractParagraph(sections["range note"]),
+      keyObservations: extractBullets(sections["key observations"]),
+   };
+};
+
+const callAiStream = async (
+   payload,
+   cacheKey,
+   { force = false, onChunk, signal } = {},
+) => {
    if (!force) {
-      const cached = insightCache.get(cacheKey);
-      if (cached && cached.expiresAt > Date.now()) {
-         return { ...cached.value, fromClientCache: true };
+      const cached = readCachedInsight(cacheKey);
+      if (cached) {
+         onChunk?.(cached.rawText, cached.meta, true);
+         return { ...cached, fromClientCache: true };
       }
    }
 
@@ -52,31 +190,93 @@ const callAiEndpoint = async (payload, cacheKey, { force = false } = {}) => {
 
    const controller = new AbortController();
    const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+   const onExternalAbort = () => controller.abort();
+   signal?.addEventListener("abort", onExternalAbort, { once: true });
 
    try {
       const response = await fetch(endpoint, {
          method: "POST",
          headers: { "Content-Type": "application/json" },
-         body: JSON.stringify(payload),
+         body: JSON.stringify({ ...payload, stream: true, force }),
          signal: controller.signal,
       });
 
-      const json = await response.json().catch(() => ({}));
-      if (!response.ok || !json?.data) {
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok) {
+         const errJson = await response.json().catch(() => ({}));
          throw new Error(
-            json?.error ||
-            "AI insights are temporarily unavailable — please try again in a moment.",
+            errJson?.error ||
+               "AI insights are temporarily unavailable — please try again in a moment.",
          );
       }
 
-      const value = { data: json.data, meta: json.meta || {} };
-      insightCache.set(cacheKey, {
-         value,
-         expiresAt: Date.now() + CLIENT_CACHE_TTL_MS,
-      });
+      if (!contentType.includes("text/event-stream") || !response.body) {
+         const json = await response.json().catch(() => ({}));
+         if (!json?.data) {
+            throw new Error(
+               json?.error ||
+                  "AI insights are temporarily unavailable — please try again in a moment.",
+            );
+         }
+         const value = { rawText: String(json.data), meta: json.meta || {} };
+         writeCachedInsight(cacheKey, value);
+         onChunk?.(value.rawText, value.meta, false);
+         return { ...value, fromClientCache: false };
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let fullText = "";
+      let finalMeta = {};
+
+      while (true) {
+         const { done, value } = await reader.read();
+         if (done) break;
+
+         buffer += decoder.decode(value, { stream: true });
+         const events = buffer.split("\n\n");
+         buffer = events.pop() || "";
+
+         for (const block of events) {
+            for (const line of block.split("\n")) {
+               if (!line.startsWith("data:")) continue;
+               const rawJson = line.slice(5).trim();
+               if (!rawJson) continue;
+
+               let evt;
+               try {
+                  evt = JSON.parse(rawJson);
+               } catch {
+                  continue;
+               }
+
+               if (evt.type === "delta" && evt.text) {
+                  fullText += evt.text;
+                  onChunk?.(fullText, finalMeta, false);
+               } else if (evt.type === "done") {
+                  finalMeta = evt.meta || {};
+               } else if (evt.type === "error") {
+                  throw new Error(
+                     evt.error ||
+                        "AI insights are temporarily unavailable — please try again in a moment.",
+                  );
+               }
+            }
+         }
+      }
+
+      if (!fullText.trim()) {
+         throw new Error("Empty AI response received — please try again.");
+      }
+
+      const value = { rawText: fullText, meta: finalMeta };
+      writeCachedInsight(cacheKey, value);
+      onChunk?.(fullText, finalMeta, false);
       return { ...value, fromClientCache: false };
    } catch (err) {
       if (err?.name === "AbortError") {
+         if (signal?.aborted) throw err;
          throw new Error(
             "AI request timed out — please try again in a moment.",
          );
@@ -84,18 +284,20 @@ const callAiEndpoint = async (payload, cacheKey, { force = false } = {}) => {
       throw err;
    } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onExternalAbort);
    }
 };
 
 /**
- * Sends strictly anonymized fund metrics (never folioNumber, user name, email, or UID)
- * to MyNAV `/api/ai` for Level 1 Portfolio Health Check.
+ * Streams Level 1 Portfolio Health Insights (default Hinglish) with 24h cache
+ * and strict zero-PII sanitization (never folioNumber, email, UID, or name).
  */
-export const fetchPortfolioHealthInsight = async (
+export const streamPortfolioHealthInsight = async (
    funds = [],
    totals = {},
    options = {},
 ) => {
+   const language = options?.language === "en" ? "en" : "hinglish";
    const sanitizedFunds = funds.slice(0, 50).map((fund) => {
       const invested = Number(fund?.investedAmount) || 0;
       const currentValue =
@@ -122,7 +324,6 @@ export const fetchPortfolioHealthInsight = async (
          ? ((totalCurrent - totalInvested) / totalInvested) * 100
          : null;
 
-   const language = options?.language === "hinglish" ? "hinglish" : "en";
    const payload = {
       mode: "portfolio_health",
       language,
@@ -134,15 +335,19 @@ export const fetchPortfolioHealthInsight = async (
       funds: sanitizedFunds,
    };
 
-   const cacheKey = `portfolio:${language}:${sanitizedFunds.length}:${roundOrNull(totalCurrent, 0)}:${sanitizedFunds.map((f) => f.schemeName.slice(0, 12)).join("|")}`;
-   return callAiEndpoint(payload, cacheKey, options);
+   const latestDateKey = funds
+      .map((f) => String(f?.navDate || "").slice(0, 10))
+      .sort()
+      .pop() || "today";
+   const cacheKey = `portfolio_${language}_${sanitizedFunds.length}_${roundOrNull(totalCurrent, 0)}_${latestDateKey}`;
+   return callAiStream(payload, cacheKey, options);
 };
 
 /**
- * Sends strictly anonymized chart stats & sampled NAV points for a single fund
- * to MyNAV `/api/ai` for Level 1 Chart Trend Explanation.
+ * Streams Level 1 Fund Trend Explanation (default Hinglish) with 24h cache
+ * and strict zero-PII sanitization.
  */
-export const fetchFundTrendInsight = async (
+export const streamFundTrendInsight = async (
    {
       schemeName,
       category,
@@ -155,7 +360,7 @@ export const fetchFundTrendInsight = async (
    },
    options = {},
 ) => {
-   const language = options?.language === "hinglish" ? "hinglish" : "en";
+   const language = options?.language === "en" ? "en" : "hinglish";
    const payload = {
       mode: "fund_trend",
       language,
@@ -172,6 +377,7 @@ export const fetchFundTrendInsight = async (
       })),
    };
 
-   const cacheKey = `trend:${language}:${payload.schemeName}:${payload.timeframe}:${payload.latestNav}:${points.length}`;
-   return callAiEndpoint(payload, cacheKey, options);
+   const lastPointDate = points[points.length - 1]?.time || "latest";
+   const cacheKey = `trend_${language}_${payload.schemeName.slice(0, 32)}_${payload.timeframe}_${payload.latestNav}_${lastPointDate}`;
+   return callAiStream(payload, cacheKey, options);
 };

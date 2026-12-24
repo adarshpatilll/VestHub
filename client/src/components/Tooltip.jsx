@@ -9,7 +9,8 @@ const FOCUS_OPEN_DELAY_MS = 120;
 const supportsHoverPointer = () =>
    typeof window !== "undefined" &&
    typeof window.matchMedia === "function" &&
-   window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+   window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
+   window.matchMedia("(min-width: 768px)").matches;
 
 /**
  * Sleek theme-aware tooltip rendered in a portal with smooth enter/exit
@@ -24,6 +25,7 @@ export default function Tooltip({
 }) {
    const triggerRef = useRef(null);
    const timerRef = useRef(null);
+   const lastTouchTsRef = useRef(0);
    const reduceMotion = usePrefersReducedMotion();
    const [visible, setVisible] = useState(false);
    const [coords, setCoords] = useState({ top: 0, left: 0 });
@@ -61,7 +63,14 @@ export default function Tooltip({
 
    const scheduleShow = (delay) => {
       clearPendingTimer();
-      if (disabled || !label || !supportsHoverPointer()) return;
+      if (
+         disabled ||
+         !label ||
+         Date.now() - lastTouchTsRef.current < 1000 ||
+         !supportsHoverPointer()
+      ) {
+         return;
+      }
       timerRef.current = window.setTimeout(() => {
          timerRef.current = null;
          updatePosition();
@@ -101,6 +110,10 @@ export default function Tooltip({
    return (
       <span
          ref={triggerRef}
+         onTouchStart={() => {
+            lastTouchTsRef.current = Date.now();
+            hide();
+         }}
          onMouseEnter={() => scheduleShow(HOVER_OPEN_DELAY_MS)}
          onMouseLeave={hide}
          onFocus={(e) => {

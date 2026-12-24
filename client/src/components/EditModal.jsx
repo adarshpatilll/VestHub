@@ -6,6 +6,7 @@ import SearchSelect from "../components/SearchSelect";
 import { toTitleCase } from "../lib/toTitleCase";
 import { motion, AnimatePresence } from "framer-motion";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import Tooltip from "./Tooltip";
 
 const EditModal = ({
    fund,
@@ -122,16 +123,12 @@ const EditModal = ({
 
    return (
       <AnimatePresence>
-         <div
-            onClick={onClose}
-            className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 backdrop-blur-sm"
-         >
+         <div className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 backdrop-blur-sm">
             {/* Animated Modal */}
             <motion.div
                initial={{ opacity: 0, scale: 0.94 }}
                animate={{ opacity: 1, scale: 1 }}
                exit={{ opacity: 0, scale: 0.94 }}
-               onClick={(e) => e.stopPropagation()}
                role="dialog"
                aria-modal="true"
                aria-labelledby="edit-fund-title"
@@ -152,14 +149,16 @@ const EditModal = ({
                   </div>
 
                   {/* Close button */}
-                  <button
-                     type="button"
-                     onClick={onClose}
-                     aria-label="Close edit modal"
-                     className="text-muted hover:bg-surface-raised hover:text-light rounded-lg p-1.5 transition-colors"
-                  >
-                     <X size={20} />
-                  </button>
+                  <Tooltip label="Close (Esc)" side="bottom">
+                     <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close edit modal"
+                        className="text-muted hover:bg-surface-raised hover:text-light rounded-lg p-1.5 transition-colors"
+                     >
+                        <X size={20} />
+                     </button>
+                  </Tooltip>
                </div>
 
                {/* Form */}

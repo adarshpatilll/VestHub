@@ -33,6 +33,7 @@ import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import VestHubLogo from "../components/VestHubLogo";
 import Switch from "../components/Switch";
 import SelectDropdown from "../components/SelectDropdown";
+import Tooltip from "../components/Tooltip";
 import {
    getAdminUsersAndStats,
    setUserAccountStatus,
@@ -281,26 +282,30 @@ const BrandCalendar = ({ value, minDate, onChange }) => {
    return (
       <div className="border-line bg-surface-raised/70 rounded-xl border p-3">
          <div className="mb-2.5 flex items-center justify-between">
-            <button
-               type="button"
-               onClick={handlePrev}
-               disabled={!canGoPrev}
-               aria-label="Previous month"
-               className="vh-chip grid size-7 place-items-center p-0 disabled:cursor-not-allowed disabled:opacity-30"
-            >
-               <ChevronLeft size={14} />
-            </button>
+            <Tooltip label="Previous month" side="top">
+               <button
+                  type="button"
+                  onClick={handlePrev}
+                  disabled={!canGoPrev}
+                  aria-label="Previous month"
+                  className="vh-chip grid size-7 place-items-center p-0 disabled:cursor-not-allowed disabled:opacity-30"
+               >
+                  <ChevronLeft size={14} />
+               </button>
+            </Tooltip>
             <span className="text-light text-xs font-semibold">
                {monthLabel}
             </span>
-            <button
-               type="button"
-               onClick={handleNext}
-               aria-label="Next month"
-               className="vh-chip grid size-7 place-items-center p-0"
-            >
-               <ChevronRight size={14} />
-            </button>
+            <Tooltip label="Next month" side="top">
+               <button
+                  type="button"
+                  onClick={handleNext}
+                  aria-label="Next month"
+                  className="vh-chip grid size-7 place-items-center p-0"
+               >
+                  <ChevronRight size={14} />
+               </button>
+            </Tooltip>
          </div>
 
          <div className="text-muted mb-1.5 grid grid-cols-7 text-center text-[10px] font-medium">
@@ -1110,20 +1115,29 @@ const AdminDashboard = () => {
                      <span className="hidden sm:inline">Refresh</span>
                   </button>
 
-                  <button
-                     type="button"
-                     onClick={() =>
-                        setTheme(theme === "light" ? "dark" : "light")
+                  <Tooltip
+                     label={
+                        theme === "light"
+                           ? "Switch to dark mode"
+                           : "Switch to light mode"
                      }
-                     aria-label="Toggle theme"
-                     className="vh-chip hover:text-light inline-flex items-center gap-1.5 text-xs"
+                     side="bottom"
                   >
-                     {theme === "light" ? (
-                        <Moon size={14} />
-                     ) : (
-                        <Sun size={14} />
-                     )}
-                  </button>
+                     <button
+                        type="button"
+                        onClick={() =>
+                           setTheme(theme === "light" ? "dark" : "light")
+                        }
+                        aria-label="Toggle theme"
+                        className="vh-chip hover:text-light inline-flex items-center gap-1.5 text-xs"
+                     >
+                        {theme === "light" ? (
+                           <Moon size={14} />
+                        ) : (
+                           <Sun size={14} />
+                        )}
+                     </button>
+                  </Tooltip>
 
                   <button
                      type="button"
@@ -2056,7 +2070,6 @@ const AdminDashboard = () => {
                   exit={reduceMotion ? undefined : { opacity: 0 }}
                   transition={{ duration: reduceMotion ? 0 : 0.16 }}
                   className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/75 p-4 backdrop-blur-sm"
-                  onClick={() => setBanTarget(null)}
                >
                   <motion.form
                      initial={
@@ -2075,7 +2088,6 @@ const AdminDashboard = () => {
                         ease,
                      }}
                      onSubmit={handleConfirmBan}
-                     onClick={(e) => e.stopPropagation()}
                      className="vh-panel w-full max-w-md space-y-4 p-6 shadow-2xl"
                   >
                      <h3 className="text-lg font-semibold">

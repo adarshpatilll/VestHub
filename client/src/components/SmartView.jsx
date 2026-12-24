@@ -105,15 +105,11 @@ const SmartViewWindow = ({ funds, onClose, senderEmail }) => {
    }, [onClose]);
 
    return (
-      <motion.div
-         onClick={onClose}
-         className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 backdrop-blur-sm"
-      >
+      <motion.div className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/70 p-4 backdrop-blur-sm">
          <motion.div
             initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.94 }}
-            onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-label="Smart View"

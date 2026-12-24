@@ -17,6 +17,7 @@ import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import FundCard from "../components/FundCard";
 import PortfolioAiModal from "../components/PortfolioAiModal";
 import SpoilerValue from "../components/SpoilerValue";
+import Tooltip from "../components/Tooltip";
 import { getAllocation } from "../lib/allocation";
 import { getPeriodPerformance } from "../lib/periodReturns";
 import Skeleton from "../components/Skeleton";
@@ -217,20 +218,28 @@ const Home = () => {
                <div>
                   <div className="flex items-center justify-between gap-3">
                      <p className="vh-label">Current portfolio value</p>
-                     <button
-                        type="button"
-                        onClick={toggleHideValues}
-                        aria-label={
-                           hideValues
-                              ? "Show portfolio values"
-                              : "Hide portfolio values"
-                        }
-                        aria-pressed={hideValues}
-                        title={hideValues ? "Show values" : "Hide values"}
-                        className="border-line bg-surface-raised/80 text-muted hover:border-brand/40 hover:text-light grid size-8 shrink-0 place-items-center rounded-xl border transition-colors"
+                     <Tooltip
+                        label={hideValues ? "Show values" : "Hide values"}
+                        side="bottom"
                      >
-                        {hideValues ? <EyeOff size={16} /> : <Eye size={16} />}
-                     </button>
+                        <button
+                           type="button"
+                           onClick={toggleHideValues}
+                           aria-label={
+                              hideValues
+                                 ? "Show portfolio values"
+                                 : "Hide portfolio values"
+                           }
+                           aria-pressed={hideValues}
+                           className="border-line bg-surface-raised/80 text-muted hover:border-brand/40 hover:text-light grid size-8 shrink-0 place-items-center rounded-xl border transition-colors"
+                        >
+                           {hideValues ? (
+                              <EyeOff size={16} />
+                           ) : (
+                              <Eye size={16} />
+                           )}
+                        </button>
+                     </Tooltip>
                   </div>
                   <div className="mt-4">
                      {loading ? (

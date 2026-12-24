@@ -23,7 +23,11 @@ import {
 import { useTheme } from "../context/useTheme";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
-import { fetchFundTrendInsight } from "../lib/aiInsights";
+import {
+   formatModelTier,
+   parseTrendMarkdown,
+   streamFundTrendInsight,
+} from "../lib/aiInsights";
 import {
    fetchExtendedNavHistory,
    getPeriodPerformance,
@@ -34,6 +38,9 @@ const TIMEFRAME_DAYS = {
    "3M": 105,
    "1Y": 380,
 };
+
+const AI_FONT_STEPS = ["text-[11px]", "text-xs", "text-sm"];
+const AI_FONT_STORAGE_KEY = "vh_ai_font_step";
 
 /**
  * Normalizes a date string to "YYYY-MM-DD" required by lightweight-charts.
@@ -212,8 +219,34 @@ const NavTerminalModal = ({ fund, onClose }) => {
    const [aiOpen, setAiOpen] = useState(false);
    const [aiLoading, setAiLoading] = useState(false);
    const [aiError, setAiError] = useState("");
-   const [aiInsight, setAiInsight] = useState(null);
-   const [aiLanguage, setAiLanguage] = useState("en");
+   const [aiRawText, setAiRawText] = useState("");
+   const [aiMeta, setAiMeta] = useState(null);
+   const [aiLanguage, setAiLanguage] = useState("hinglish");
+   const [aiFontStep, setAiFontStep] = useState(() => {
+      try {
+         const saved = Number(window.localStorage.getItem(AI_FONT_STORAGE_KEY));
+         return saved >= 0 && saved < AI_FONT_STEPS.length ? saved : 1;
+      } catch {
+         return 1;
+      }
+   });
+   const aiAbortRef = useRef(null);
+   const aiCardRef = useRef(null);
+
+   const updateAiFontStep = (delta) => {
+      setAiFontStep((prev) => {
+         const next = Math.max(
+            0,
+            Math.min(AI_FONT_STEPS.length - 1, prev + delta),
+         );
+         try {
+            window.localStorage.setItem(AI_FONT_STORAGE_KEY, String(next));
+         } catch {
+            // Ignore storage errors
+         }
+         return next;
+      });
+   };
 
    const [hoveredCandle, setHoveredCandle] = useState(null);
    const [activeTool, setActiveTool] = useState("cursor"); // "cursor" | "measure"
@@ -240,15 +273,19 @@ const NavTerminalModal = ({ fund, onClose }) => {
       setMeasureBox(null);
       setActiveTool("cursor");
       setAiOpen(false);
-      setAiInsight(null);
+      setAiRawText("");
+      setAiMeta(null);
       setAiError("");
+      aiAbortRef.current?.abort();
    }, [fund]);
 
    // Reset AI trend card when timeframe switches so stale timeframe insight isn't shown.
    useEffect(() => {
       setAiOpen(false);
-      setAiInsight(null);
+      setAiRawText("");
+      setAiMeta(null);
       setAiError("");
+      aiAbortRef.current?.abort();
    }, [timeframe]);
 
    // Lazily fetch 3M / 1Y history when user switches away from 1M.
@@ -331,12 +368,43 @@ const NavTerminalModal = ({ fund, onClose }) => {
       return { first, last, high, low, baseNav, change, changePercent };
    }, [candleData, perfPeriod]);
 
+   const aiInsight = useMemo(() => parseTrendMarkdown(aiRawText), [aiRawText]);
+
+   // Jump smoothly once when the AI summary opens, then follow streamed lines without jitter.
+   useEffect(() => {
+      if (!aiOpen) return;
+      const frame = window.requestAnimationFrame(() => {
+         aiCardRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "end",
+         });
+      });
+      return () => window.cancelAnimationFrame(frame);
+   }, [aiOpen]);
+
+   useEffect(() => {
+      if (!aiOpen || !aiLoading || !aiRawText) return;
+      const frame = window.requestAnimationFrame(() => {
+         aiCardRef.current?.scrollIntoView({
+            behavior: "auto",
+            block: "end",
+         });
+      });
+      return () => window.cancelAnimationFrame(frame);
+   }, [aiOpen, aiLoading, aiRawText]);
+
    const loadTrendInsight = async (targetLang = aiLanguage) => {
       if (!stats) return;
+      aiAbortRef.current?.abort();
+      const controller = new AbortController();
+      aiAbortRef.current = controller;
+
       setAiLoading(true);
       setAiError("");
+      setAiRawText("");
+      setAiMeta(null);
       try {
-         const res = await fetchFundTrendInsight(
+         const res = await streamFundTrendInsight(
             {
                schemeName: fund?.schemeName,
                category: fund?.category,
@@ -347,15 +415,28 @@ const NavTerminalModal = ({ fund, onClose }) => {
                highNav: stats.high,
                points: candleData,
             },
-            { language: targetLang },
+            {
+               language: targetLang,
+               signal: controller.signal,
+               onChunk: (text, chunkMeta) => {
+                  setAiRawText(text);
+                  if (chunkMeta && Object.keys(chunkMeta).length > 0) {
+                     setAiMeta(chunkMeta);
+                  }
+               },
+            },
          );
-         setAiInsight(res.data);
+         setAiRawText(res.rawText);
+         setAiMeta(res.meta);
       } catch (err) {
+         if (err?.name === "AbortError") return;
          setAiError(
             err?.message || "AI trend explanation is temporarily unavailable.",
          );
       } finally {
-         setAiLoading(false);
+         if (aiAbortRef.current === controller) {
+            setAiLoading(false);
+         }
       }
    };
 
@@ -676,7 +757,6 @@ const NavTerminalModal = ({ fund, onClose }) => {
          exit={reduceMotion ? undefined : { opacity: 0 }}
          transition={{ duration: reduceMotion ? 0 : 0.18 }}
          className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/75 p-3 backdrop-blur-sm sm:p-4"
-         onClick={onClose}
       >
          <motion.div
             initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 14 }}
@@ -686,7 +766,6 @@ const NavTerminalModal = ({ fund, onClose }) => {
                duration: reduceMotion ? 0 : 0.22,
                ease: [0.22, 1, 0.36, 1],
             }}
-            onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-labelledby="nav-terminal-title"
@@ -778,15 +857,19 @@ const NavTerminalModal = ({ fund, onClose }) => {
                         {stats && (
                            <button
                               type="button"
+                              disabled={historyLoading}
                               onClick={() => {
                                  const nextOpen = !aiOpen;
                                  setAiOpen(nextOpen);
                                  if (nextOpen) {
                                     loadTrendInsight(aiLanguage);
+                                 } else {
+                                    aiAbortRef.current?.abort();
+                                    setAiLoading(false);
                                  }
                               }}
                               className={
-                                 "mr-1 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors " +
+                                 "mr-1 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 " +
                                  (aiOpen
                                     ? "border-brand/50 bg-brand/15 text-brand"
                                     : "border-line bg-surface-raised/80 text-muted hover:border-brand/40 hover:text-light")
@@ -1131,22 +1214,53 @@ const NavTerminalModal = ({ fund, onClose }) => {
                )}
 
                {aiOpen && (
-                  <div className="border-line bg-surface-raised/50 mt-4 rounded-2xl border p-4">
+                  <div
+                     ref={aiCardRef}
+                     className="border-line bg-surface-raised/50 mt-4 rounded-2xl border p-4"
+                  >
                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-brand flex items-center gap-1.5 text-xs font-semibold">
                            <Sparkles size={13} />
                            AI {timeframe} Trend Summary
                         </p>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                           <div
+                              className="border-line bg-surface/80 flex items-center rounded-lg border p-0.5 text-[11px] font-semibold"
+                              aria-label="Adjust AI text size"
+                           >
+                              <Tooltip label="Decrease text size" side="top">
+                                 <button
+                                    type="button"
+                                    disabled={aiFontStep === 0}
+                                    onClick={() => updateAiFontStep(-1)}
+                                    aria-label="Decrease text size"
+                                    className="text-muted hover:text-light rounded-md px-1.5 py-0.5 transition-colors disabled:opacity-35"
+                                 >
+                                    A-
+                                 </button>
+                              </Tooltip>
+                              <Tooltip label="Increase text size" side="top">
+                                 <button
+                                    type="button"
+                                    disabled={
+                                       aiFontStep === AI_FONT_STEPS.length - 1
+                                    }
+                                    onClick={() => updateAiFontStep(1)}
+                                    aria-label="Increase text size"
+                                    className="text-muted hover:text-light rounded-md px-1.5 py-0.5 transition-colors disabled:opacity-35"
+                                 >
+                                    A+
+                                 </button>
+                              </Tooltip>
+                           </div>
                            <div className="border-line bg-surface/80 flex items-center rounded-lg border p-0.5 text-[11px] font-medium">
                               {[
-                                 ["en", "EN"],
                                  ["hinglish", "Hinglish"],
+                                 ["en", "EN"],
                               ].map(([code, label]) => (
                                  <button
                                     key={code}
                                     type="button"
-                                    disabled={aiLoading}
                                     onClick={() => {
                                        if (aiLanguage === code) return;
                                        setAiLanguage(code);
@@ -1173,50 +1287,67 @@ const NavTerminalModal = ({ fund, onClose }) => {
                         </div>
                      </div>
 
-                     {aiLoading && (
+                     {aiLoading && !aiRawText && (
                         <div className="mt-3 space-y-2">
                            <div className="bg-surface/80 h-4 w-2/3 animate-pulse rounded" />
                            <div className="bg-surface/70 h-12 w-full animate-pulse rounded-lg" />
                         </div>
                      )}
 
-                     {!aiLoading && aiError && (
+                     {!aiLoading && aiError && !aiRawText && (
                         <p className="mt-2 text-xs text-amber-400">{aiError}</p>
                      )}
 
-                     {!aiLoading && !aiError && aiInsight && (
-                        <div className="mt-2.5 space-y-2 text-xs">
-                           <div className="flex flex-wrap items-center gap-2">
-                              <span className="border-brand/30 bg-brand/12 text-brand rounded-md border px-2 py-0.5 font-semibold">
-                                 {aiInsight.trendSentiment}
-                              </span>
-                              <span className="text-light font-medium">
-                                 {aiInsight.headline}
-                              </span>
-                           </div>
-                           <p className="text-muted leading-relaxed">
-                              {aiInsight.summary}
-                           </p>
+                     {aiRawText && (
+                        <div
+                           className={`mt-2.5 space-y-2 leading-relaxed ${AI_FONT_STEPS[aiFontStep]}`}
+                        >
+                           {(aiInsight.trendSentiment || aiInsight.headline) && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                 {aiInsight.trendSentiment && (
+                                    <span className="border-brand/30 bg-brand/12 text-brand rounded-md border px-2 py-0.5 font-semibold">
+                                       {aiInsight.trendSentiment}
+                                    </span>
+                                 )}
+                                 {aiInsight.headline && (
+                                    <span className="text-light font-medium">
+                                       {aiInsight.headline}
+                                    </span>
+                                 )}
+                              </div>
+                           )}
+                           {aiInsight.summary && (
+                              <p className="text-muted leading-relaxed">
+                                 {aiInsight.summary}
+                              </p>
+                           )}
                            {aiInsight.volatilityNote && (
                               <p className="text-light/85">
                                  <span className="text-muted">Range note: </span>
                                  {aiInsight.volatilityNote}
                               </p>
                            )}
-                           {Array.isArray(aiInsight.keyObservations) &&
-                              aiInsight.keyObservations.length > 0 && (
-                                 <ul className="text-light/90 space-y-1 pt-1">
-                                    {aiInsight.keyObservations.map((obs, idx) => (
-                                       <li key={idx} className="flex gap-2">
-                                          <span className="text-brand">•</span>
-                                          <span>{obs}</span>
-                                       </li>
-                                    ))}
-                                 </ul>
+                           {aiInsight.keyObservations.length > 0 && (
+                              <ul className="text-light/90 space-y-1 pt-1">
+                                 {aiInsight.keyObservations.map((obs, idx) => (
+                                    <li key={idx} className="flex gap-2">
+                                       <span className="text-brand">•</span>
+                                       <span>{obs}</span>
+                                    </li>
+                                 ))}
+                              </ul>
+                           )}
+                           <div className="text-muted/80 flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px]">
+                              <span>
+                                 Informational only — not SEBI-registered
+                                 investment advice.
+                              </span>
+                              {aiMeta?.model && (
+                                 <span className="border-line bg-surface/70 text-light/80 rounded border px-1.5 py-0.5 font-medium">
+                                    {formatModelTier(aiMeta.model)}
+                                 </span>
                               )}
-                           <p className="text-muted/80 pt-1 text-[10px]">
-                              Informational only — not SEBI-registered investment advice.
-                           </p>
+                           </div>
                         </div>
                      )}
                   </div>

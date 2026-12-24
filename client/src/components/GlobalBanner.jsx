@@ -4,6 +4,7 @@ import { AlertTriangle, Info, X } from "lucide-react";
 import { useAuthContext } from "../context/AuthContext";
 import { useTheme } from "../context/useTheme";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
+import Tooltip from "./Tooltip";
 
 const GlobalBanner = () => {
    const { banner } = useAuthContext();
@@ -104,14 +105,16 @@ const GlobalBanner = () => {
             <p className="leading-relaxed font-medium">{banner.message}</p>
          </div>
 
-         <button
-            type="button"
-            onClick={() => setDismissedMsg(banner.message)}
-            aria-label="Dismiss announcement"
-            className="text-muted hover:text-light relative z-10 shrink-0 rounded-lg p-1 transition-colors"
-         >
-            <X size={15} />
-         </button>
+         <Tooltip label="Dismiss" side="bottom">
+            <button
+               type="button"
+               onClick={() => setDismissedMsg(banner.message)}
+               aria-label="Dismiss announcement"
+               className="text-muted hover:text-light relative z-10 shrink-0 rounded-lg p-1 transition-colors"
+            >
+               <X size={15} />
+            </button>
+         </Tooltip>
       </motion.div>
    );
 };
