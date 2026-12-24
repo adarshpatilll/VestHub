@@ -4,7 +4,7 @@ const ButtonCard = ({ icon: Icon, label, onClick, to }) => {
    return to ? (
       <Link
          to={to}
-         className="flex flex-col items-center justify-center gap-2 rounded-lg border border-line bg-surface p-6 transition-colors hover:bg-surface-raised"
+         className="border-line bg-surface hover:bg-surface-raised flex flex-col items-center justify-center gap-2 rounded-lg border p-6 transition-colors"
       >
          <Icon size={28} />
          <span className="font-medium">{label}</span>
@@ -12,7 +12,7 @@ const ButtonCard = ({ icon: Icon, label, onClick, to }) => {
    ) : (
       <button
          onClick={onClick}
-         className="flex flex-col items-center justify-center gap-2 rounded-lg border border-line bg-surface p-6 transition-colors hover:bg-surface-raised"
+         className="border-line bg-surface hover:bg-surface-raised flex flex-col items-center justify-center gap-2 rounded-lg border p-6 transition-colors"
       >
          <Icon size={28} />
          <span className="font-medium">{label}</span>
