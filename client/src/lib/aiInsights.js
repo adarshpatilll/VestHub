@@ -2,7 +2,7 @@ import { getPeriodReturn } from "./periodReturns";
 
 const AI_TIMEOUT_MS = 35000;
 const CLIENT_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (NAVs update once per day)
-const STORAGE_PREFIX = "vh_ai_cache_v2_";
+const STORAGE_PREFIX = "vh_ai_cache_v3_";
 
 const memoryCache = new Map();
 
@@ -46,6 +46,49 @@ export const getAiEndpoint = () => {
 const roundOrNull = (val, decimals = 2) => {
    const num = Number(val);
    return Number.isFinite(num) ? Number(num.toFixed(decimals)) : null;
+};
+
+const SCHEME_CATEGORY_RULES = [
+   [/large\s*&\s*mid\s*cap|large\s+and\s+mid\s*cap/i, "Large & Mid Cap"],
+   [/elss|tax\s*saver|long\s*term\s*equity/i, "ELSS (Tax Saver)"],
+   [/flexi\s*cap/i, "Flexi Cap"],
+   [/multi\s*cap/i, "Multi Cap"],
+   [/small\s*cap/i, "Small Cap"],
+   [/mid\s*cap/i, "Mid Cap"],
+   [/large\s*cap|bluechip|top\s*100/i, "Large Cap"],
+   [/focused/i, "Focused Equity"],
+   [/contra|value/i, "Value / Contra"],
+   [
+      /multi\s*asset|balanced\s*advantage|dynamic\s*asset|aggressive\s*hybrid|conservative\s*hybrid|equity\s*savings|arbitrage|hybrid/i,
+      "Hybrid",
+   ],
+   [/gold|silver/i, "Commodity (Gold / Silver)"],
+   [
+      /nasdaq|s&p\s*500|us\s*equity|global|international|overseas|world|feeder|fof/i,
+      "International / FoF",
+   ],
+   [
+      /liquid|overnight|money\s*market|ultra\s*short|low\s*duration|short\s*duration|medium\s*duration|corporate\s*bond|gilt|banking\s*&\s*psu\s*debt|credit\s*risk|dynamic\s*bond|debt/i,
+      "Debt / Fixed Income",
+   ],
+   [
+      /banking|financial|pharma|healthcare|technology|digital|it\s+fund|infra|psu|defence|energy|power|manufacturing|auto|consumption|fmcg|mnc|esg|dividend\s*yield|momentum|business\s*cycle|thematic|sectoral|special\s*opportunities|transport|logistics|commodities|resources/i,
+      "Sectoral / Thematic",
+   ],
+   [/nifty|sensex|index|etf/i, "Index / ETF"],
+];
+
+/**
+ * Infers the actual SEBI-style mutual fund category from `schemeName`
+ * so custom user folders (e.g. "Primary Funds") aren't mistaken for fund categories.
+ */
+export const inferFundCategory = (schemeName = "") => {
+   const name = String(schemeName || "").trim();
+   if (!name) return "Mutual Fund";
+   for (const [pattern, category] of SCHEME_CATEGORY_RULES) {
+      if (pattern.test(name)) return category;
+   }
+   return "Diversified Mutual Fund";
 };
 
 const readCachedInsight = (cacheKey) => {
@@ -307,7 +350,8 @@ export const streamPortfolioHealthInsight = async (
 
       return {
          schemeName: String(fund?.schemeName || "").trim(),
-         category: String(fund?.category || "Uncategorized").trim(),
+         fundCategory: inferFundCategory(fund?.schemeName),
+         userGroup: String(fund?.category || "").trim() || undefined,
          invested: roundOrNull(invested, 2),
          currentValue: roundOrNull(currentValue, 2),
          gainLossPct: roundOrNull(gainLossPct, 2),
@@ -365,7 +409,8 @@ export const streamFundTrendInsight = async (
       mode: "fund_trend",
       language,
       schemeName: String(schemeName || "").trim(),
-      category: String(category || "Mutual Fund").trim(),
+      fundCategory: inferFundCategory(schemeName),
+      userGroup: String(category || "").trim() || undefined,
       timeframe: String(timeframe || "1M").trim(),
       latestNav: roundOrNull(latestNav, 4),
       periodReturnPct: roundOrNull(periodReturnPct, 2),
