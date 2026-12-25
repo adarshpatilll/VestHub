@@ -19,10 +19,13 @@ import {
    LineChart,
    Loader2,
    Sparkles,
+   Square,
+   Volume2,
 } from "lucide-react";
 import { useTheme } from "../context/useTheme";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import { useSpeechReader } from "../hooks/useSpeechReader";
 import {
    formatModelTier,
    parseTrendMarkdown,
@@ -222,6 +225,12 @@ const NavTerminalModal = ({ fund, onClose }) => {
    const [aiRawText, setAiRawText] = useState("");
    const [aiMeta, setAiMeta] = useState(null);
    const [aiLanguage, setAiLanguage] = useState("hinglish");
+   const {
+      isSupported: speechSupported,
+      isSpeaking,
+      speak,
+      stop: stopSpeech,
+   } = useSpeechReader();
    const [aiFontStep, setAiFontStep] = useState(() => {
       try {
          const saved = Number(window.localStorage.getItem(AI_FONT_STORAGE_KEY));
@@ -277,7 +286,8 @@ const NavTerminalModal = ({ fund, onClose }) => {
       setAiMeta(null);
       setAiError("");
       aiAbortRef.current?.abort();
-   }, [fund]);
+      stopSpeech();
+   }, [fund, stopSpeech]);
 
    // Reset AI trend card when timeframe switches so stale timeframe insight isn't shown.
    useEffect(() => {
@@ -286,7 +296,8 @@ const NavTerminalModal = ({ fund, onClose }) => {
       setAiMeta(null);
       setAiError("");
       aiAbortRef.current?.abort();
-   }, [timeframe]);
+      stopSpeech();
+   }, [timeframe, stopSpeech]);
 
    // Lazily fetch 3M / 1Y history when user switches away from 1M.
    useEffect(() => {
@@ -369,6 +380,24 @@ const NavTerminalModal = ({ fund, onClose }) => {
    }, [candleData, perfPeriod]);
 
    const aiInsight = useMemo(() => parseTrendMarkdown(aiRawText), [aiRawText]);
+   const aiSpeechText = useMemo(() => {
+      if (!aiRawText) return "";
+      const parts = [];
+      if (aiInsight.trendSentiment) {
+         parts.push(`Trend sentiment: ${aiInsight.trendSentiment}`);
+      }
+      if (aiInsight.headline) parts.push(aiInsight.headline);
+      if (aiInsight.summary) parts.push(aiInsight.summary);
+      if (aiInsight.volatilityNote) {
+         parts.push(`Range note: ${aiInsight.volatilityNote}`);
+      }
+      if (aiInsight.keyObservations.length) {
+         parts.push(
+            `Key observations. ${aiInsight.keyObservations.join(". ")}`,
+         );
+      }
+      return parts.join(". ");
+   }, [aiRawText, aiInsight]);
 
    // Jump smoothly once when the AI summary opens, then follow streamed lines without jitter.
    useEffect(() => {
@@ -1224,6 +1253,41 @@ const NavTerminalModal = ({ fund, onClose }) => {
                            AI {timeframe} Trend Summary
                         </p>
                         <div className="flex flex-wrap items-center gap-2">
+                           {speechSupported && aiRawText && !aiLoading && (
+                              <Tooltip
+                                 label={isSpeaking ? "Stop reading" : "Listen"}
+                                 side="top"
+                              >
+                                 <button
+                                    type="button"
+                                    onClick={() =>
+                                       isSpeaking
+                                          ? stopSpeech()
+                                          : speak(aiSpeechText, {
+                                               language: aiLanguage,
+                                            })
+                                    }
+                                    aria-label={
+                                       isSpeaking ? "Stop reading" : "Listen"
+                                    }
+                                    className={
+                                       "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors " +
+                                       (isSpeaking
+                                          ? "border-brand/50 bg-brand/15 text-brand"
+                                          : "border-line bg-surface/80 text-muted hover:text-light")
+                                    }
+                                 >
+                                    {isSpeaking ? (
+                                       <Square size={10} fill="currentColor" />
+                                    ) : (
+                                       <Volume2 size={12} />
+                                    )}
+                                    <span>
+                                       {isSpeaking ? "Stop" : "Listen"}
+                                    </span>
+                                 </button>
+                              </Tooltip>
+                           )}
                            <div
                               className="border-line bg-surface/80 flex items-center rounded-lg border p-0.5 text-[11px] font-semibold"
                               aria-label="Adjust AI text size"
@@ -1302,7 +1366,8 @@ const NavTerminalModal = ({ fund, onClose }) => {
                         <div
                            className={`mt-2.5 space-y-2 leading-relaxed ${AI_FONT_STEPS[aiFontStep]}`}
                         >
-                           {(aiInsight.trendSentiment || aiInsight.headline) && (
+                           {(aiInsight.trendSentiment ||
+                              aiInsight.headline) && (
                               <div className="flex flex-wrap items-center gap-2">
                                  {aiInsight.trendSentiment && (
                                     <span className="border-brand/30 bg-brand/12 text-brand rounded-md border px-2 py-0.5 font-semibold">
@@ -1323,7 +1388,9 @@ const NavTerminalModal = ({ fund, onClose }) => {
                            )}
                            {aiInsight.volatilityNote && (
                               <p className="text-light/85">
-                                 <span className="text-muted">Range note: </span>
+                                 <span className="text-muted">
+                                    Range note:{" "}
+                                 </span>
                                  {aiInsight.volatilityNote}
                               </p>
                            )}

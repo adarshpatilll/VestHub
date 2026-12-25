@@ -7,10 +7,13 @@ import {
    MessageSquare,
    RefreshCw,
    Sparkles,
+   Square,
+   Volume2,
    X,
 } from "lucide-react";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
+import { useSpeechReader } from "../hooks/useSpeechReader";
 import Tooltip from "./Tooltip";
 import {
    formatModelTier,
@@ -40,6 +43,12 @@ const PortfolioAiModal = ({
    const [rawText, setRawText] = useState("");
    const [meta, setMeta] = useState(null);
    const [language, setLanguage] = useState("hinglish");
+   const {
+      isSupported: speechSupported,
+      isSpeaking,
+      speak,
+      stop: stopSpeech,
+   } = useSpeechReader();
    const [fontStep, setFontStep] = useState(() => {
       try {
          const saved = Number(window.localStorage.getItem(FONT_STORAGE_KEY));
@@ -126,12 +135,14 @@ const PortfolioAiModal = ({
          loadInsight(false, language);
       } else {
          abortRef.current?.abort();
+         stopSpeech();
          setStreaming(false);
       }
       return () => {
          abortRef.current?.abort();
+         stopSpeech();
       };
-   }, [open, language, loadInsight]);
+   }, [open, language, loadInsight, stopSpeech]);
 
    useEffect(() => {
       if (!open) return;
@@ -149,6 +160,22 @@ const PortfolioAiModal = ({
          parsed.watchouts.length ||
          parsed.tips.length,
    );
+
+   const speechText = useMemo(() => {
+      if (!hasAnyContent) return "";
+      const parts = [];
+      if (parsed.note) parts.push(parsed.note);
+      if (parsed.strengths.length) {
+         parts.push(`Strengths. ${parsed.strengths.join(". ")}`);
+      }
+      if (parsed.watchouts.length) {
+         parts.push(`Watchouts. ${parsed.watchouts.join(". ")}`);
+      }
+      if (parsed.tips.length) {
+         parts.push(`Suggested tips. ${parsed.tips.join(". ")}`);
+      }
+      return parts.join(". ");
+   }, [hasAnyContent, parsed]);
 
    return (
       <AnimatePresence>
@@ -244,10 +271,43 @@ const PortfolioAiModal = ({
                               </button>
                            ))}
                         </div>
+                        {speechSupported && hasAnyContent && !streaming && (
+                           <Tooltip
+                              label={isSpeaking ? "Stop reading" : "Listen"}
+                              side="bottom"
+                           >
+                              <button
+                                 type="button"
+                                 onClick={() =>
+                                    isSpeaking
+                                       ? stopSpeech()
+                                       : speak(speechText, { language })
+                                 }
+                                 aria-label={
+                                    isSpeaking ? "Stop reading" : "Listen"
+                                 }
+                                 className={
+                                    "grid size-8 place-items-center rounded-xl border transition-colors " +
+                                    (isSpeaking
+                                       ? "border-brand/50 bg-brand/15 text-brand"
+                                       : "border-line bg-surface-raised/80 text-muted hover:text-light")
+                                 }
+                              >
+                                 {isSpeaking ? (
+                                    <Square size={12} fill="currentColor" />
+                                 ) : (
+                                    <Volume2 size={15} />
+                                 )}
+                              </button>
+                           </Tooltip>
+                        )}
                         <Tooltip label="Refresh AI insights" side="bottom">
                            <button
                               type="button"
-                              onClick={() => loadInsight(true, language)}
+                              onClick={() => {
+                                 stopSpeech();
+                                 loadInsight(true, language);
+                              }}
                               disabled={streaming}
                               aria-label="Refresh AI insights"
                               className="border-line bg-surface-raised/80 text-muted hover:text-light grid size-8 place-items-center rounded-xl border transition-colors disabled:opacity-50"
