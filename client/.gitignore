@@ -32,4 +32,3 @@ build/
 *.sw?
 
 # ignore AGENTS.md file
-AGENTS.md
