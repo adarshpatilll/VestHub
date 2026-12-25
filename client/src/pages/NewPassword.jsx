@@ -1,42 +1,61 @@
-import { useState, useEffect } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { auth } from "../firebase/firebase.config";
-import { verifyPasswordResetCode, confirmPasswordReset } from "firebase/auth";
+import { useEffect, useState } from "react";
+import { KeyRound } from "lucide-react";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import AuthLayout, { AuthField, AuthSubmit } from "../components/AuthLayout";
+import { verifyResetCode, updateResetPassword } from "../firebase/data";
 
 const NewPassword = () => {
    const [searchParams] = useSearchParams();
    const navigate = useNavigate();
-
-   const [email, setEmail] = useState(null);
-   const [newPassword, setNewPassword] = useState("");
-   const [confirmPassword, setConfirmPassword] = useState("");
-
-   const [loading, setLoading] = useState(false);
-
    const oobCode = searchParams.get("oobCode");
 
-   useEffect(() => {
-      if (oobCode) {
-         verifyPasswordResetCode(auth, oobCode)
-            .then((email) => setEmail(email))
-            .catch(() => toast.error("Invalid or expired reset link"));
-      } else {
-         navigate("/login", { replace: true });
-      }
-   }, [oobCode, navigate]);
+   const [verification, setVerification] = useState(null);
+   const [newPassword, setNewPassword] = useState("");
+   const [confirmPassword, setConfirmPassword] = useState("");
+   const [passwordError, setPasswordError] = useState("");
+   const [loading, setLoading] = useState(false);
 
-   const handleNewPassword = async (e) => {
-      e.preventDefault();
-      if (newPassword !== confirmPassword) {
-         toast.error("Passwords do not match!");
+   useEffect(() => {
+      if (!oobCode) {
+         navigate("/login", { replace: true });
          return;
       }
 
+      // Ignore stale verification results if the user opens another reset link.
+      let active = true;
+      verifyResetCode(oobCode)
+         .then((email) => {
+            if (active) setVerification({ code: oobCode, email });
+         })
+         .catch(() => {
+            if (active) setVerification({ code: oobCode, email: null });
+         });
+
+      return () => {
+         active = false;
+      };
+   }, [oobCode, navigate]);
+
+   if (!oobCode) return null;
+
+   const verified = verification?.code === oobCode;
+   const email = verified ? verification.email : null;
+
+   const handleNewPassword = async (e) => {
+      e.preventDefault();
+      if (!email || loading) return;
+
+      if (newPassword !== confirmPassword) {
+         setPasswordError("Passwords do not match.");
+         return;
+      }
+
+      setPasswordError("");
       setLoading(true);
       try {
-         await confirmPasswordReset(auth, oobCode, newPassword);
-         toast.success("Password reset successful 🎉");
+         await updateResetPassword(oobCode, newPassword);
+         toast.success("Password reset successful");
          navigate("/login", { replace: true });
       } catch (error) {
          console.error(error);
@@ -47,43 +66,74 @@ const NewPassword = () => {
    };
 
    return (
-      <div className="flex min-h-dvh items-center justify-center bg-dark p-4">
-         <div className="bg-surface max-xs:p-4 w-full max-w-md rounded-2xl border border-line p-6 shadow-xl">
-            <h2 className="text-light max-xs:text-lg mb-4 text-xl font-bold">
-               Set New Password
-            </h2>
-            {email && (
-               <p className="text-light/70 max-xs:text-sm mb-4">
-                  Resetting password for: {email}
+      <AuthLayout
+         title="Set a new password"
+         description="Choose a new password for your VestHub account."
+         icon={KeyRound}
+         footer={
+            <Link to="/login" className="vh-auth-link">
+               ← Back to sign in
+            </Link>
+         }
+      >
+         {!verified && (
+            <p role="status" className="text-muted text-sm">
+               Checking your reset link…
+            </p>
+         )}
+
+         {verified && !email && (
+            <div className="grid gap-3 text-sm">
+               <p role="alert" className="text-negative">
+                  This reset link is invalid or has expired.
                </p>
-            )}
-            <form onSubmit={handleNewPassword} className="space-y-4">
-               <input
-                  type="password"
-                  placeholder="New password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  className="text-light max-xs:p-2 w-full rounded-lg border border-line bg-surface-raised p-3"
-               />
-               <input
-                  type="password"
-                  placeholder="Confirm new password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  className="text-light max-xs:p-2 w-full rounded-lg border border-line bg-surface-raised p-3"
-               />
-               <button
-                  type="submit"
-                  disabled={loading}
-                  className="text-on-action max-xs:p-2 w-full rounded-lg bg-action p-3 transition hover:bg-action-hover"
+               <Link
+                  to="/reset-password"
+                  className="vh-auth-link justify-self-start"
                >
-                  {loading ? "Updating..." : "Update Password"}
-               </button>
+                  Request a new reset link
+               </Link>
+            </div>
+         )}
+
+         {email && (
+            <form onSubmit={handleNewPassword} className="grid gap-3">
+               <p className="text-muted text-sm wrap-anywhere">
+                  Resetting password for {email}
+               </p>
+               <AuthField
+                  label="New password"
+                  name="newPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Enter a new password"
+                  value={newPassword}
+                  onChange={(e) => {
+                     setNewPassword(e.target.value);
+                     setPasswordError("");
+                  }}
+                  required
+               />
+               <AuthField
+                  label="Confirm new password"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Re-enter your new password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                     setConfirmPassword(e.target.value);
+                     setPasswordError("");
+                  }}
+                  error={passwordError}
+                  required
+               />
+               <AuthSubmit pending={loading} pendingLabel="Updating…">
+                  Update password
+               </AuthSubmit>
             </form>
-         </div>
-      </div>
+         )}
+      </AuthLayout>
    );
 };
 

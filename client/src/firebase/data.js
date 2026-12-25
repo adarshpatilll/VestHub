@@ -20,12 +20,14 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "./firebase.config";
 import {
+   confirmPasswordReset,
    createUserWithEmailAndPassword,
    GoogleAuthProvider,
    sendPasswordResetEmail,
    signInWithEmailAndPassword,
    signInWithPopup,
    signOut,
+   verifyPasswordResetCode,
 } from "firebase/auth";
 
 // Authentication
@@ -98,16 +100,15 @@ export const logoutUser = async () => {
    await signOut(auth);
 };
 
-export const resetPassword = async (email) => {
-   try {
-      await sendPasswordResetEmail(auth, email);
-      console.log("Password reset email sent to:", email);
-      return true;
-   } catch (error) {
-      console.error("Error sending password reset email:", error);
-      throw error;
-   }
+export const resetPassword = async (email, actionCodeSettings) => {
+   await sendPasswordResetEmail(auth, email, actionCodeSettings);
+   return true;
 };
+
+export const verifyResetCode = (code) => verifyPasswordResetCode(auth, code);
+
+export const updateResetPassword = (code, password) =>
+   confirmPasswordReset(auth, code, password);
 
 // Firestore
 

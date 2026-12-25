@@ -1,0 +1,173 @@
+/* Vite can emit route styles before the global Tailwind entry in production. */
+@layer theme, base, components, utilities;
+
+@layer components {
+   .vh-auth {
+      display: flex;
+      min-height: 100dvh;
+      flex-direction: column;
+      align-items: center;
+      padding: clamp(0.875rem, 4vw, 3.5rem);
+   }
+
+   .vh-auth-shell.vh-panel {
+      display: grid;
+      width: min(100%, 70rem);
+      flex: none;
+      grid-template-columns: 1.04fr 1fr;
+      min-height: 39rem;
+      /* Share spare height above and below; tall cards scroll from the top. */
+      margin-block: auto;
+      overflow: hidden;
+      border-radius: 26px;
+      box-shadow: 0 24px 70px rgb(6 16 25 / 22%);
+   }
+
+   /* Keep the artwork palette local; the form follows the active app theme. */
+   .vh-auth-art {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.75rem;
+      padding: clamp(1.75rem, 3.5vw, 2.625rem);
+      color: #f4f6f8;
+      background:
+         radial-gradient(ellipse at 90% 100%, #18433e, transparent 61%),
+         linear-gradient(150deg, #1b2a3b, #0d1823 64%);
+   }
+
+   .vh-auth-art::before {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background-image:
+         linear-gradient(#adc4dc12 1px, transparent 1px),
+         linear-gradient(90deg, #adc4dc12 1px, transparent 1px);
+      background-size: 37px 37px;
+      mask-image: linear-gradient(transparent 10%, black 90%);
+      content: "";
+   }
+
+   .vh-auth-tagline {
+      max-width: 12ch;
+      font-size: clamp(2.25rem, 4.4vw, 4rem);
+      font-weight: 700;
+      line-height: 1.03;
+      letter-spacing: -0.06em;
+   }
+
+   .vh-auth-art-copy {
+      color: #c4d0d9;
+   }
+
+   .vh-auth-example {
+      margin: 0;
+      border-color: #a4c0ce45;
+      background: #101b27d9;
+      box-shadow: 0 14px 36px #0810195a;
+   }
+
+   .vh-auth-gain {
+      color: #83e3b3;
+      background: #163c34;
+   }
+
+   .vh-auth-body {
+      display: grid;
+      min-width: 0;
+      place-items: center;
+      padding: clamp(1.5rem, 3.2vw, 2.75rem);
+   }
+
+   .vh-auth-title {
+      font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.045em;
+   }
+
+   .vh-auth-mobile-logo {
+      display: none;
+   }
+
+   .vh-auth-input.vh-input {
+      min-height: 2.75rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 10px;
+      font-size: 1rem;
+   }
+
+   .vh-auth-input:has(+ .vh-auth-reveal) {
+      padding-inline-end: 4rem;
+   }
+
+   .vh-auth-input[aria-invalid="true"] {
+      border-color: var(--vh-negative);
+   }
+
+   .vh-auth-google {
+      display: flex;
+      min-height: 2.75rem;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--vh-line);
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 600;
+   }
+
+   .vh-auth-google:hover {
+      background: var(--vh-raised);
+   }
+
+   .vh-auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+   }
+
+   .vh-auth-divider::before,
+   .vh-auth-divider::after {
+      height: 1px;
+      flex: 1;
+      background: var(--vh-line);
+      content: "";
+   }
+
+   .vh-auth-link {
+      color: var(--vh-brand);
+      font-weight: 600;
+   }
+
+   .vh-auth-link:hover {
+      text-decoration: underline;
+   }
+
+   .vh-auth :is(button, a):focus-visible {
+      outline: 2px solid var(--vh-brand);
+      outline-offset: 3px;
+   }
+
+   @media (max-width: 47.99rem) {
+      .vh-auth-shell.vh-panel {
+         grid-template-columns: minmax(0, 1fr);
+         max-width: 32rem;
+         /* Let short forms shrink and taller forms scroll in the page. */
+         min-height: 0;
+         border-radius: 18px;
+      }
+
+      .vh-auth-art {
+         display: none;
+      }
+
+      .vh-auth-mobile-logo {
+         display: block;
+      }
+   }
+}

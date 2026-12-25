@@ -1,48 +1,12 @@
 import { useState } from "react";
-import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
-import { FcGoogle } from "react-icons/fc";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuthContext } from "../context/AuthContext";
-import { motion, AnimatePresence } from "framer-motion";
-
-const containerVariants = {
-   hidden: { opacity: 0 },
-   visible: { opacity: 1, transition: { duration: 0.25 } },
-};
-
-const cardVariants = {
-   hidden: { opacity: 0, y: 18, scale: 0.98 },
-   visible: {
-      opacity: 1,
-      y: 0,
-      scale: 1,
-      transition: { duration: 0.35, ease: "easeOut" },
-   },
-};
-
-const headerVariants = {
-   hidden: { opacity: 0, y: 8 },
-   visible: { opacity: 1, y: 0, transition: { duration: 0.25, delay: 0.1 } },
-};
-
-const formVariants = {
-   hidden: { opacity: 0 },
-   visible: (shake) => ({
-      opacity: 1,
-      x: shake ? [0, -6, 6, -4, 4, -2, 2, 0] : 0,
-      transition: {
-         staggerChildren: 0.07,
-         delayChildren: 0.15,
-         duration: shake ? 0.35 : 0.3,
-      },
-   }),
-};
-
-const fieldVariants = {
-   hidden: { opacity: 0, y: 10 },
-   visible: { opacity: 1, y: 0, transition: { duration: 0.25 } },
-};
+import AuthLayout, {
+   AuthField,
+   AuthGoogle,
+   AuthSubmit,
+} from "../components/AuthLayout";
 
 const Register = () => {
    const [name, setName] = useState("");
@@ -50,11 +14,8 @@ const Register = () => {
    const [password, setPassword] = useState("");
    const [confirmPassword, setConfirmPassword] = useState("");
 
-   const [showPassword, setShowPassword] = useState(false);
-   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
    const [isLoading, setIsLoading] = useState(false);
    const [errors, setErrors] = useState({});
-   const [shake, setShake] = useState(false);
 
    const { registerUser, loginWithGoogle } = useAuthContext();
 
@@ -78,17 +39,9 @@ const Register = () => {
       return Object.keys(newErrors).length === 0;
    };
 
-   const triggerShake = () => {
-      setShake(true);
-      setTimeout(() => setShake(false), 400);
-   };
-
    const handleSubmit = async (e) => {
       e.preventDefault();
-      if (!validateForm()) {
-         triggerShake();
-         return;
-      }
+      if (!validateForm()) return;
 
       setIsLoading(true);
       try {
@@ -116,262 +69,68 @@ const Register = () => {
    };
 
    return (
-      <motion.div
-         className="flex min-h-dvh items-center justify-center bg-dark p-4 transition-colors duration-300"
-         variants={containerVariants}
-         initial="hidden"
-         animate="visible"
-      >
-         <motion.div
-            className="bg-surface max-xs:max-w-xs w-full max-w-md overflow-hidden rounded-2xl border border-line shadow-2xl sm:max-w-lg"
-            variants={cardVariants}
-            initial="hidden"
-            animate="visible"
-         >
-            {/* Header */}
-            <motion.div
-               className="space-y-2 p-6 text-center sm:p-8"
-               variants={headerVariants}
-            >
-               <h1 className="text-light max-xs:text-xl text-3xl font-bold sm:text-4xl">
-                  Create Account
-               </h1>
-               <p className="text-muted max-xs:text-xs text-sm sm:text-base">
-                  Sign up to start managing your funds
-               </p>
-            </motion.div>
-
-            {/* Google Register */}
-            <div className="max-xs:gap-3 flex flex-col gap-5 px-6 sm:gap-6 sm:px-8">
-               <motion.button
-                  className="text-light max-xs:text-sm flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface-raised font-medium transition hover:bg-surface"
-                  onClick={loginWithGoogle}
-               >
-                  <FcGoogle size={20} />
-                  Continue with Google
-               </motion.button>
-
-               {/* Divider */}
-               <div className="relative">
-                  <div className="absolute inset-0 flex items-center">
-                     <div className="w-full border-t border-line"></div>
-                  </div>
-                  <div className="max-xs:text-[11px] relative flex justify-center text-xs uppercase">
-                     <span className="bg-surface text-muted px-2">
-                        or sign up with
-                     </span>
-                  </div>
-               </div>
-
-               {/* Form */}
-               <motion.form
-                  onSubmit={handleSubmit}
-                  className="max-xs:gap-3 flex flex-col gap-5 sm:gap-6"
-                  variants={formVariants}
-                  initial="hidden"
-                  animate="visible"
-                  custom={shake}
-                  noValidate
-               >
-                  {/* Name */}
-                  <motion.div variants={fieldVariants}>
-                     <label
-                        htmlFor="name"
-                        className="text-light mb-1 block text-sm font-medium"
-                     >
-                        Full Name
-                     </label>
-                     <div className="relative">
-                        <User className="text-light/40 absolute top-3.5 left-3 h-4 w-4" />
-                        <input
-                           id="name"
-                           type="text"
-                           placeholder="Enter your name"
-                           value={name}
-                           onChange={(e) => setName(e.target.value)}
-                           className={`text-light max-xs:text-sm placeholder-muted h-11 w-full rounded-lg border bg-surface-raised pr-3 pl-10 focus:ring focus:ring-brand/30 focus:outline-none ${
-                              errors.name
-                                 ? "border-red-500 focus:ring-red-400"
-                                 : "border-line"
-                           }`}
-                        />
-                     </div>
-                     <AnimatePresence>
-                        {errors.name && (
-                           <motion.p
-                              initial={{ opacity: 0, y: -5 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -5 }}
-                              transition={{ duration: 0.25 }}
-                              className="mt-1 text-xs text-negative"
-                           >
-                              {errors.name}
-                           </motion.p>
-                        )}
-                     </AnimatePresence>
-                  </motion.div>
-
-                  {/* Email */}
-                  <motion.div variants={fieldVariants}>
-                     <label
-                        htmlFor="email"
-                        className="text-light mb-1 block text-sm font-medium"
-                     >
-                        Email
-                     </label>
-                     <div className="relative">
-                        <Mail className="text-light/40 absolute top-3.5 left-3 h-4 w-4" />
-                        <input
-                           id="email"
-                           type="text"
-                           placeholder="Enter your email"
-                           value={email}
-                           onChange={(e) => setEmail(e.target.value)}
-                           className={`text-light max-xs:text-sm placeholder-muted h-11 w-full rounded-lg border bg-surface-raised pr-3 pl-10 focus:ring focus:ring-brand/30 focus:outline-none ${
-                              errors.email
-                                 ? "border-red-500 focus:ring-red-400"
-                                 : "border-line"
-                           }`}
-                        />
-                     </div>
-                     <AnimatePresence>
-                        {errors.email && (
-                           <motion.p
-                              initial={{ opacity: 0, y: -5 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -5 }}
-                              transition={{ duration: 0.25 }}
-                              className="mt-1 text-xs text-negative"
-                           >
-                              {errors.email}
-                           </motion.p>
-                        )}
-                     </AnimatePresence>
-                  </motion.div>
-
-                  {/* Password */}
-                  <motion.div variants={fieldVariants}>
-                     <label
-                        htmlFor="password"
-                        className="text-light mb-1 block text-sm font-medium"
-                     >
-                        Password
-                     </label>
-                     <div className="relative">
-                        <Lock className="text-light/40 absolute top-3.5 left-3 h-4 w-4" />
-                        <input
-                           id="password"
-                           type={showPassword ? "text" : "password"}
-                           placeholder="Enter your password"
-                           value={password}
-                           onChange={(e) => setPassword(e.target.value)}
-                           className={`text-light max-xs:text-sm placeholder-muted h-11 w-full rounded-lg border bg-surface-raised pr-10 pl-10 focus:ring focus:ring-brand/30 focus:outline-none ${
-                              errors.password
-                                 ? "border-red-500 focus:ring-red-400"
-                                 : "border-line"
-                           }`}
-                        />
-                        <button
-                           type="button"
-                           className="text-light/40 hover:text-muted absolute top-0 right-0 h-full px-3"
-                           onClick={() => setShowPassword(!showPassword)}
-                        >
-                           {showPassword ? (
-                              <EyeOff className="h-4 w-4" />
-                           ) : (
-                              <Eye className="h-4 w-4" />
-                           )}
-                        </button>
-                     </div>
-                     <AnimatePresence>
-                        {errors.password && (
-                           <motion.p
-                              initial={{ opacity: 0, y: -5 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -5 }}
-                              transition={{ duration: 0.25 }}
-                              className="mt-1 text-xs text-negative"
-                           >
-                              {errors.password}
-                           </motion.p>
-                        )}
-                     </AnimatePresence>
-                  </motion.div>
-
-                  {/* Confirm Password */}
-                  <motion.div variants={fieldVariants}>
-                     <label
-                        htmlFor="confirmPassword"
-                        className="text-light mb-1 block text-sm font-medium"
-                     >
-                        Confirm Password
-                     </label>
-                     <div className="relative">
-                        <Lock className="text-light/40 absolute top-3.5 left-3 h-4 w-4" />
-                        <input
-                           id="confirmPassword"
-                           type={showConfirmPassword ? "text" : "password"}
-                           placeholder="Re-enter your password"
-                           value={confirmPassword}
-                           onChange={(e) => setConfirmPassword(e.target.value)}
-                           className={`text-light max-xs:text-sm placeholder-muted h-11 w-full rounded-lg border bg-surface-raised pr-10 pl-10 focus:ring focus:ring-brand/30 focus:outline-none ${
-                              errors.confirmPassword
-                                 ? "border-red-500 focus:ring-red-400"
-                                 : "border-line"
-                           }`}
-                        />
-                        <button
-                           type="button"
-                           className="text-light/40 hover:text-muted absolute top-0 right-0 h-full px-3"
-                           onClick={() =>
-                              setShowConfirmPassword(!showConfirmPassword)
-                           }
-                        >
-                           {showConfirmPassword ? (
-                              <EyeOff className="h-4 w-4" />
-                           ) : (
-                              <Eye className="h-4 w-4" />
-                           )}
-                        </button>
-                     </div>
-                     <AnimatePresence>
-                        {errors.confirmPassword && (
-                           <motion.p
-                              initial={{ opacity: 0, y: -5 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -5 }}
-                              transition={{ duration: 0.25 }}
-                              className="mt-1 text-xs text-negative"
-                           >
-                              {errors.confirmPassword}
-                           </motion.p>
-                        )}
-                     </AnimatePresence>
-                  </motion.div>
-
-                  {/* Submit */}
-                  <motion.button
-                     type="submit"
-                     className="text-on-action max-xs:mt-1 max-xs:text-sm h-11 w-full rounded-lg bg-action text-base font-medium shadow-md transition hover:bg-action-hover disabled:opacity-50"
-                     disabled={isLoading}
-                  >
-                     {isLoading ? "Creating account..." : "Sign up"}
-                  </motion.button>
-               </motion.form>
-            </div>
-
-            {/* Footer */}
-            <div className="max-xs:text-xs p-6 text-center text-sm text-muted sm:p-8">
+      <AuthLayout
+         title="Create your account"
+         description="Start tracking your mutual funds with VestHub."
+         footer={
+            <>
                Already have an account?{" "}
-               <Link
-                  to="/login"
-                  className="font-medium text-brand hover:underline"
-               >
+               <Link to="/login" className="vh-auth-link">
                   Sign in
                </Link>
-            </div>
-         </motion.div>
-      </motion.div>
+            </>
+         }
+      >
+         <AuthGoogle onClick={loginWithGoogle} />
+         <form onSubmit={handleSubmit} noValidate className="grid gap-3">
+            <AuthField
+               label="Full name"
+               name="name"
+               autoComplete="name"
+               placeholder="Your name"
+               value={name}
+               onChange={(e) => setName(e.target.value)}
+               error={errors.name}
+               required
+            />
+            <AuthField
+               label="Email address"
+               name="email"
+               type="email"
+               autoComplete="email"
+               placeholder="you@example.com"
+               value={email}
+               onChange={(e) => setEmail(e.target.value)}
+               error={errors.email}
+               required
+            />
+            <AuthField
+               label="Password"
+               name="password"
+               type="password"
+               autoComplete="new-password"
+               placeholder="Enter your password"
+               value={password}
+               onChange={(e) => setPassword(e.target.value)}
+               error={errors.password}
+               required
+            />
+            <AuthField
+               label="Confirm password"
+               name="confirmPassword"
+               type="password"
+               autoComplete="new-password"
+               placeholder="Re-enter your password"
+               value={confirmPassword}
+               onChange={(e) => setConfirmPassword(e.target.value)}
+               error={errors.confirmPassword}
+               required
+            />
+            <AuthSubmit pending={isLoading} pendingLabel="Creating account…">
+               Create account
+            </AuthSubmit>
+         </form>
+      </AuthLayout>
    );
 };
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { sendPasswordResetEmail } from "firebase/auth";
-import { auth } from "../firebase/firebase.config";
+import { Mail } from "lucide-react";
+import { resetPassword } from "../firebase/data";
+import AuthLayout, { AuthField, AuthSubmit } from "../components/AuthLayout";
 import { toast } from "sonner";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -19,7 +20,7 @@ const ResetPassword = () => {
             handleCodeInApp: true,
          };
 
-         await sendPasswordResetEmail(auth, email, actionCodeSettings);
+         await resetPassword(email, actionCodeSettings);
          toast.success(
             "Password reset email sent! Check your inbox or Junk folder.",
          );
@@ -34,39 +35,31 @@ const ResetPassword = () => {
    };
 
    return (
-      <div className="flex min-h-dvh items-center justify-center bg-dark p-4">
-         <div className="bg-surface max-xs:p-4 max-xs:max-w-xs w-full max-w-sm rounded-2xl border border-line p-6 shadow-xl sm:max-w-md">
-            <h2 className="text-light max-xs:text-lg mb-4 text-xl font-bold">
-               Reset Password
-            </h2>
-            <form onSubmit={handleReset} className="space-y-4">
-               <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  required
-                  className="text-light max-xs:p-2 w-full rounded-lg border border-line bg-surface-raised p-3"
-               />
-               <button
-                  type="submit"
-                  disabled={loading}
-                  className="text-on-action max-xs:p-2 w-full rounded-lg bg-action p-3 transition hover:bg-action-hover"
-               >
-                  {loading ? "Sending..." : "Send Reset Link"}
-               </button>
-            </form>
-            <div className="max-xs:text-xs mt-6 text-center text-sm text-muted">
-               Back to{" "}
-               <Link
-                  to="/login"
-                  className="font-medium text-brand hover:underline"
-               >
-                  Login
-               </Link>
-            </div>
-         </div>
-      </div>
+      <AuthLayout
+         title="Reset your password"
+         description="Enter your account email to request a password reset link."
+         footer={
+            <Link to="/login" className="vh-auth-link">
+               ← Back to sign in
+            </Link>
+         }
+      >
+         <form onSubmit={handleReset} className="grid gap-3">
+            <AuthField
+               label="Email address"
+               name="email"
+               type="email"
+               autoComplete="email"
+               placeholder="you@example.com"
+               value={email}
+               onChange={(e) => setEmail(e.target.value)}
+               required
+            />
+            <AuthSubmit pending={loading} pendingLabel="Sending…">
+               Send reset link
+            </AuthSubmit>
+         </form>
+      </AuthLayout>
    );
 };
 
